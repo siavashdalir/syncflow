@@ -456,6 +456,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         files_.setWorkspaceRoot(previousRoot, &restoreError);
         std::string ignoredProjectId;
         store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        projectTrusted_ = store_.activeProjectTrusted();
         status_ = "Cannot read project trust state: " + error;
         if (!restoreError.empty()) status_ += " | Restore failed: " + restoreError;
         if (canvas_) canvas_->invalidate_all();
@@ -468,6 +469,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         files_.setWorkspaceRoot(previousRoot, &restoreError);
         std::string ignoredProjectId;
         store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        projectTrusted_ = store_.activeProjectTrusted();
         groups_ = previousGroups;
         status_ = "Cannot load project conversations: " + error;
         if (canvas_) canvas_->invalidate_all();
