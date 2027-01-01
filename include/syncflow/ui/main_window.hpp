@@ -24,6 +24,7 @@ private:
     void handleLlmEvents();
     void saveDraft();
     void sendPrompt();
+    void refreshFileList();
     void saveEditor();
     void openFile(const std::string& relativePath);
     void selectChat(const std::string& groupId, const std::string& chatId);
