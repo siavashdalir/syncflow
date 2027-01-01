@@ -509,7 +509,7 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
         const bool migrateLegacy = otherProjects == 0 && (legacyGroups != 0 || legacyChats != 0);
         if (otherProjects == 0 && !migrateLegacy) {
             id = "default";
-            Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=? WHERE id='default'");
+            Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=?,trust_state=CASE WHEN root_path='' THEN 'untrusted' ELSE trust_state END WHERE id='default'");
             if (!update.ok() || !update.text(1, canonicalRoot) || !update.text(2, canonicalRoot) ||
                 sqlite3_bind_int64(update.p, 3, timestamp) != SQLITE_OK || sqlite3_step(update.p) != SQLITE_DONE) {
                 err(error, db_, "Assign legacy default project root failed: "); return false;
