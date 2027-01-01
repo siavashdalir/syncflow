@@ -117,7 +117,24 @@ void MainWindow::handleEvent(XEvent& e) {
     if(e.type==KeyPress){KeySym sym=NoSymbol;std::string text;if(inputContext_){char buf[128]{};Status st;int n=Xutf8LookupString(inputContext_,&e.xkey,buf,sizeof(buf)-1,&sym,&st);if(n>0)text.assign(buf,(size_t)n);}else{char buf[32]{};XLookupString(&e.xkey,buf,sizeof(buf),&sym,nullptr);text=buf;}surface_->handleKey(e.xkey,sym,text);return;}
 }
 
-void MainWindow::saveDraft(){if(!draftDirty_)return;for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){c.attachedFiles=attachedFiles_;store_.saveDraft(c.id,c.draft,c.attachedFiles,nullptr);store_.saveChat(c,nullptr);}draftDirty_=false;}
+bool MainWindow::saveDraft(){
+    if(!draftDirty_)return true;
+    for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==activeChatId_){
+        chat.attachedFiles=attachedFiles_;
+        std::string error;
+        if(!store_.saveDraft(chat.id,chat.draft,chat.attachedFiles,&error)||
+           !store_.saveChat(chat,&error)){
+            status_="Cannot save chat draft: "+error;
+            if(canvas_)canvas_->invalidate_all();
+            return false;
+        }
+        draftDirty_=false;
+        return true;
+    }
+    status_="Cannot save chat draft: active conversation no longer exists.";
+    if(canvas_)canvas_->invalidate_all();
+    return false;
+}
 
 void MainWindow::sendPrompt() {
     if (llmBusy_) { status_ = "A model request is already running."; canvas_->invalidate_all(); return; }
@@ -327,7 +344,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
 
     const std::string previousRoot = files_.workspaceRoot().string();
     const auto previousGroups = groups_;
-    saveDraft();
+    if (!saveDraft()) return;
     std::string error;
     if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
         status_ = "Cannot switch project: " + error;
@@ -452,9 +469,9 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
     canvas_->invalidate_all();
 }
-void MainWindow::selectChat(const std::string&g,const std::string&c){saveDraft();activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
-void MainWindow::createGroup(){ChatGroup g;g.id=makeId("group");g.name="New task group";g.expanded=true;for(auto&x:groups_)x.expanded=false;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="New conversation";g.chats.push_back(c);groups_.push_back(g);activeGroupId_=g.id;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);canvas_->invalidate_all();}
-void MainWindow::createChat(const std::string&g){auto it=std::find_if(groups_.begin(),groups_.end(),[&](const auto&v){return v.id==g;});if(it==groups_.end())return;Chat c;c.id=makeId("chat");c.groupId=g;c.title="New conversation";it->chats.insert(it->chats.begin(),c);it->expanded=true;activeGroupId_=g;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveChat(c,nullptr);store_.saveGroup(*it,nullptr);canvas_->invalidate_all();}
+void MainWindow::selectChat(const std::string&g,const std::string&c){if(!saveDraft())return;activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
+void MainWindow::createGroup(){if(!saveDraft())return;ChatGroup g;g.id=makeId("group");g.name="New task group";g.expanded=true;for(auto&x:groups_)x.expanded=false;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="New conversation";g.chats.push_back(c);groups_.push_back(g);activeGroupId_=g.id;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);canvas_->invalidate_all();}
+void MainWindow::createChat(const std::string&g){if(!saveDraft())return;auto it=std::find_if(groups_.begin(),groups_.end(),[&](const auto&v){return v.id==g;});if(it==groups_.end())return;Chat c;c.id=makeId("chat");c.groupId=g;c.title="New conversation";it->chats.insert(it->chats.begin(),c);it->expanded=true;activeGroupId_=g;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveChat(c,nullptr);store_.saveGroup(*it,nullptr);canvas_->invalidate_all();}
 void MainWindow::approveCommand(bool yes) {
     if (!hasPendingCommand_ || pendingCommandId_ < 0 || pendingApprovalId_.empty()) return;
     const int commandId = pendingCommandId_;
