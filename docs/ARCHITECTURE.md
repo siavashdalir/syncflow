@@ -39,4 +39,4 @@ The Gemini API key is read from the environment. Model aliases are mapped to con
 
 ## Persistence
 
-SQLite tables include `chat_groups`, `chats`, `messages`, `app_state` and `editor_state`. SQLite foreign keys are enabled and WAL mode is requested. Chat drafts and attachments are restored when a chat is selected. The editor model's document/fold state API exists, but full editor-state restoration UI is not yet integrated.
+SQLite tables include `chat_groups`, `chats`, `messages`, `app_state` and `editor_state`. SQLite foreign keys are enabled and WAL mode is requested. The database records its schema version with `PRAGMA user_version` (currently version 1). Group/chat/draft/message mutations use checked SQL statements and transactions so related attachment and tool-call rows roll back together. Chat drafts and attachments are restored when a chat is selected. The editor model's document/fold state API exists, but full editor-state restoration UI is not yet integrated.
