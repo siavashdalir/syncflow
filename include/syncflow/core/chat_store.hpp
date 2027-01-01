@@ -15,6 +15,8 @@ public:
     bool open(const std::string& databasePath, std::string* error = nullptr);
     void close();
     bool ensureSchema(std::string* error = nullptr);
+    bool ensureProject(const std::string& canonicalRoot, std::string* projectId = nullptr, std::string* error = nullptr);
+    std::string activeProjectId() const { return activeProjectId_; }
     std::vector<ChatGroup> loadGroups(std::string* error = nullptr) const;
     bool saveGroup(const ChatGroup& group, std::string* error = nullptr);
     bool saveChat(const Chat& chat, std::string* error = nullptr);
@@ -45,5 +47,6 @@ public:
 private:
     sqlite3* db_ = nullptr;
     std::string path_;
+    std::string activeProjectId_ = "default";
 };
 }
