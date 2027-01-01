@@ -48,7 +48,16 @@ LlmClient::LlmClient(FileService* f,SandboxRunner* s):files_(f),sandbox_(s){if(p
 LlmClient::~LlmClient(){cancel();if(thread_.joinable())thread_.join();if(wakePipe_[0]>=0)close(wakePipe_[0]);if(wakePipe_[1]>=0)close(wakePipe_[1]);curl_global_cleanup();}
 bool LlmClient::sendMessage(const std::string& prompt,const std::vector<ChatMessage>& history,const std::vector<std::string>& files,const std::string& alias,const std::string& think,std::string* error){bool expected=false;if(!busy_.compare_exchange_strong(expected,true)){if(error)*error="A model request is already running.";return false;}if(thread_.joinable())thread_.join();cancel_=false;thread_=std::thread(&LlmClient::worker,this,prompt,history,files,alias,think);return true;}
 void LlmClient::cancel(){cancel_=true;approvalCv_.notify_all();}
-bool LlmClient::resolveCommandApproval(int commandId,bool approved){std::lock_guard<std::mutex> lock(approvalMutex_);if(commandId<0||pendingCommandId_!=commandId||commandResolved_)return false;commandApproved_=approved;commandResolved_=true;approvalCv_.notify_all();return true;}
+bool LlmClient::resolveCommandApproval(int commandId, bool approved,
+                                             const std::function<bool()>& beforeRelease) {
+ std::lock_guard<std::mutex> lock(approvalMutex_);
+ if(commandId<0||pendingCommandId_!=commandId||commandResolved_)return false;
+ if(beforeRelease&&!beforeRelease())return false;
+ commandApproved_=approved;
+ commandResolved_=true;
+ approvalCv_.notify_all();
+ return true;
+}
 void LlmClient::post(LlmEvent e){{std::lock_guard<std::mutex> g(mutex_);events_.push_back(std::move(e));}if(wakePipe_[1]>=0){char c=1;const ssize_t written=write(wakePipe_[1],&c,1);(void)written;}}
 std::vector<LlmEvent> LlmClient::drainEvents(){if(wakePipe_[0]>=0){char b[64];while(read(wakePipe_[0],b,sizeof(b))>0){}}std::vector<LlmEvent> out;std::lock_guard<std::mutex> g(mutex_);while(!events_.empty()){out.push_back(std::move(events_.front()));events_.pop_front();}return out;}
 void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::vector<std::string> files,std::string alias,std::string think){
