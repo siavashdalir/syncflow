@@ -134,14 +134,19 @@ bool ChatStore::ensureSchema(std::string* error) {
     if (!version.ok() || sqlite3_step(version.p) != SQLITE_ROW) {
         err(error, db_, "SQLite schema version read failed: "); return false;
     }
-    const int currentVersion = sqlite3_column_int(version.p, 0);
-    if (currentVersion > 1) {
+    int currentVersion = sqlite3_column_int(version.p, 0);
+    constexpr int latestVersion = 2;
+    if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
     }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "SQLite schema transaction failed: "); return false; }
-    const char* ddl = R"SQL(
+
+    // Version 1 is the original chat/editor schema. Keep each migration ordered
+    // and inside the same transaction so a failed upgrade leaves the old version intact.
+    if (currentVersion < 1) {
+        const char* ddl = R"SQL(
  CREATE TABLE IF NOT EXISTS chat_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL,is_expanded INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY,group_id TEXT NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE,title TEXT NOT NULL,draft TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,chat_id TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE,role TEXT NOT NULL,text TEXT NOT NULL,created_at INTEGER NOT NULL);
@@ -152,8 +157,55 @@ bool ChatStore::ensureSchema(std::string* error) {
  CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS editor_state(file_path TEXT PRIMARY KEY,caret_start INTEGER NOT NULL DEFAULT 0,caret_end INTEGER NOT NULL DEFAULT 0,folds TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);
  )SQL";
-    if (!exec(db_, ddl, error, "SQLite schema failed: ") ||
-        !exec(db_, "PRAGMA user_version=1", error, "SQLite schema version update failed: ")) return false;
+        if (!exec(db_, ddl, error, "SQLite schema v1 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=1", error, "SQLite schema v1 version update failed: ")) return false;
+        currentVersion = 1;
+    }
+
+    // Version 2 introduces durable run/event/command-approval storage. Runtime
+    // integration is deliberately separate from the schema migration.
+    if (currentVersion < 2) {
+        const char* ddl = R"SQL(
+ CREATE TABLE agent_runs(
+   id TEXT PRIMARY KEY,
+   chat_id TEXT REFERENCES chats(id) ON DELETE SET NULL,
+   project_id TEXT NOT NULL DEFAULT '',
+   model_alias TEXT NOT NULL DEFAULT '',
+   status TEXT NOT NULL CHECK(status IN ('queued','running','completed','failed','cancelled')),
+   started_at INTEGER NOT NULL,
+   finished_at INTEGER,
+   error TEXT NOT NULL DEFAULT ''
+ );
+ CREATE INDEX idx_agent_runs_chat_started ON agent_runs(chat_id,started_at);
+ CREATE TABLE run_events(
+   id INTEGER PRIMARY KEY AUTOINCREMENT,
+   run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+   sequence INTEGER NOT NULL CHECK(sequence >= 0),
+   event_type TEXT NOT NULL,
+   payload TEXT NOT NULL DEFAULT '',
+   created_at INTEGER NOT NULL,
+   UNIQUE(run_id,sequence)
+ );
+ CREATE INDEX idx_run_events_run_sequence ON run_events(run_id,sequence);
+ CREATE TABLE command_approvals(
+   id TEXT PRIMARY KEY,
+   run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+   command_id INTEGER NOT NULL,
+   program TEXT NOT NULL,
+   arguments_json TEXT NOT NULL DEFAULT '[]',
+   working_directory TEXT NOT NULL DEFAULT '',
+   sandbox_profile TEXT NOT NULL DEFAULT '',
+   decision TEXT NOT NULL CHECK(decision IN ('pending','allowed','denied','cancelled')),
+   requested_at INTEGER NOT NULL,
+   decided_at INTEGER,
+   UNIQUE(run_id,command_id)
+ );
+ CREATE INDEX idx_command_approvals_run_requested ON command_approvals(run_id,requested_at);
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v2 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=2", error, "SQLite schema v2 version update failed: ")) return false;
+    }
+
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
     return true;
 }
