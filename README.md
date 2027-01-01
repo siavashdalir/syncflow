@@ -90,9 +90,6 @@ The Incus instance must already mount the selected project at `/workspace` and c
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root.
 - API key: process environment only.
 
-## Validation performed for this milestone
+## Validation status
 
-- `tests/test_core.cpp` was built directly with the available C++ compiler, SQLite, libcurl and json-c development metadata, then executed successfully.
-- Tests cover embedded PHP/JavaScript/CSS scanning, JSON script context, JavaScript regex braces, Python indentation folds, UTF-8-safe editor operations and undo/redo, project path traversal and symlink escape rejection, atomic file writes, and SQLite group/chat/message/draft persistence.
-- Core translation units passed `g++ -fsyntax-only` with C++17, `-Wall`, `-Wextra` and `-Wpedantic`. The LLM client still emits aggregate-initializer warnings; they are not compile errors.
-- A complete X11/Cairo/PangoCairo desktop build and an interactive X session test remain unverified because this environment lacks the Xlive submodule checkout and Cairo/PangoCairo development headers.
+The initial security and persistence baseline passed GitHub Actions run #19 (run ID `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`). Subsequent command-approval and descriptor-anchored file-service changes have been committed to `main`, but have **not yet been validated by a new CI run**. Run the full CMake build and CTest suite against the current `main` head before relying on these changes. Interactive X11 behavior and the configured Incus security profile also require runtime validation.
