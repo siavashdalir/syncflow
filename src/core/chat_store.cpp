@@ -145,7 +145,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 2;
+    constexpr int latestVersion = 3;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -214,6 +214,22 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v2 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=2", error, "SQLite schema v2 version update failed: ")) return false;
+    }
+
+    // Version 3 stores the risk classification that was shown when the user
+    // approved or denied a command. Defaults preserve existing v2 records.
+    if (currentVersion < 3) {
+        const char* ddl = R"SQL(
+ ALTER TABLE command_approvals ADD COLUMN risk_level TEXT NOT NULL DEFAULT 'medium'
+   CHECK(risk_level IN ('low','medium','high','critical'));
+ ALTER TABLE command_approvals ADD COLUMN risk_reasons TEXT NOT NULL DEFAULT '';
+ ALTER TABLE command_approvals ADD COLUMN destructive INTEGER NOT NULL DEFAULT 0 CHECK(destructive IN (0,1));
+ ALTER TABLE command_approvals ADD COLUMN network_capable INTEGER NOT NULL DEFAULT 0 CHECK(network_capable IN (0,1));
+ ALTER TABLE command_approvals ADD COLUMN credential_sensitive INTEGER NOT NULL DEFAULT 0 CHECK(credential_sensitive IN (0,1));
+ ALTER TABLE command_approvals ADD COLUMN long_running INTEGER NOT NULL DEFAULT 0 CHECK(long_running IN (0,1));
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v3 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=3", error, "SQLite schema v3 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
