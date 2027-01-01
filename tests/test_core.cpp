@@ -197,7 +197,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 3);
+    assert(sqlite3_column_int(schemaVersion, 0) == 4);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -291,7 +291,29 @@ int main() {
     assert(!store.resolveCommandApproval(approval.id, "denied", 104, &error));
     approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 1 && approvals.front().decision == "allowed");
+    assert(approvals.front().executionStatus == "running");
     assert(approvals.front().decidedAt == 103);
+    assert(store.completeCommandExecution(approval.id, 0, false, "build complete", "warning",
+                                          105, &error));
+    assert(!store.completeCommandExecution(approval.id, 1, false, "duplicate", "", 106, &error));
+    approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 1 && approvals.front().executionStatus == "completed");
+    assert(approvals.front().exitCode == 0 && !approvals.front().timedOut);
+    assert(approvals.front().standardOutput == "build complete");
+    assert(approvals.front().standardError == "warning");
+    assert(approvals.front().completedAt == 105);
+
+    CommandApprovalRecord deniedApproval;
+    deniedApproval.id = "approval-denied";
+    deniedApproval.runId = run.id;
+    deniedApproval.commandId = 8;
+    deniedApproval.program = "rm";
+    deniedApproval.requestedAt = 106;
+    assert(store.createCommandApproval(deniedApproval, &error));
+    assert(store.resolveCommandApproval(deniedApproval.id, "denied", 107, &error));
+    approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 2);
+    assert(approvals[1].executionStatus == "denied");
     assert(store.updateRun(run.id, "running", 103, "", &error));
     assert(store.updateRun(run.id, "completed", 104, "", &error));
     assert(!store.updateRun(run.id, "running", 105, "", &error)); // Terminal runs cannot restart.
@@ -393,6 +415,36 @@ int main() {
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v2Path);
+
+    // A v3 database receives execution outcome columns without losing prior decisions.
+    const auto v3Path = (fs::temp_directory_path() /
+        ("syncflow-v3-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(v3Path);
+    assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY,decision TEXT NOT NULL);"
+        "PRAGMA user_version=3;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    ChatStore upgradedV3;
+    assert(upgradedV3.open(v3Path, &error));
+    upgradedV3.close();
+    assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
+    assert(sqlite3_column_int(schemaVersion, 0) == 4);
+    sqlite3_finalize(schemaVersion);
+    sqlite3_stmt* executionColumn = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM pragma_table_info('command_approvals') WHERE name='execution_status'",
+        -1, &executionColumn, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(executionColumn) == SQLITE_ROW);
+    assert(sqlite3_column_int(executionColumn, 0) == 1);
+    sqlite3_finalize(executionColumn);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    fs::remove(v3Path);
 
     // A failed v2 migration must roll back its version bump and partial DDL.
     const auto brokenPath = (fs::temp_directory_path() /
