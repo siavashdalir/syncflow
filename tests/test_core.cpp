@@ -693,6 +693,13 @@ int main() {
     assert(projectStore.resolveWriteProposal("proposal-alpha", "approved", &error));
     assert(projectStore.resolveWriteProposal("proposal-alpha", "applied", &error));
     assert(projectStore.loadPendingWriteProposals(&error).empty());
+    assert(projectStore.relinkProject("/workspace/project-alpha", "/workspace/project-alpha-moved", &error));
+    std::string movedProjectId;
+    assert(projectStore.ensureProject("/workspace/project-alpha-moved", &movedProjectId, &error));
+    assert(movedProjectId == alphaProject);
+    assert(projectStore.activeProjectTrusted());
+    assert(projectStore.loadGroups(&error).size() == 1);
+    assert(!projectStore.relinkProject("/workspace/project-alpha-moved", "/workspace/project-beta", &error));
     WriteProposalRecord interruptedProposal;
     interruptedProposal.id = "proposal-interrupted";
     interruptedProposal.runId = "run-alpha";
