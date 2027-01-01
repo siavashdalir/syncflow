@@ -118,9 +118,36 @@ bool MainWindow::initialize() {
                 " was retained because the disk file changed or could not be read.";
         }
     }
+    std::string editorStateNotice;
+    if (!editorRecovery && editorRecoveryError.empty()) {
+        std::string stateError;
+        auto savedState = store_.loadEditorState(&stateError);
+        if (!stateError.empty()) {
+            editorStateNotice = " | Editor position lookup failed: " + stateError;
+        } else if (savedState && !savedState->activeFile.empty()) {
+            std::string fileError;
+            auto savedFile = files_.readFile(savedState->activeFile, &fileError);
+            if (savedFile) {
+                activeFile_ = savedState->activeFile;
+                editorBaseContent_ = *savedFile;
+                editor_.setText(*savedFile, languageFor(activeFile_));
+                editor_.setCaret(std::min<std::size_t>(
+                    static_cast<std::size_t>(std::max<std::int64_t>(0, savedState->caretOffset)),
+                    editor_.text().size()));
+                const int lastLine = std::max(0, editor_.scanMap().lineCount - 1);
+                editorScrollLine_ = std::clamp<int>(
+                    static_cast<int>(std::clamp<std::int64_t>(savedState->scrollLine, 0, lastLine)),
+                    0, lastLine);
+                editorRecoveryStateId_ = editor_.stateId();
+                editorStateNotice = " | Restored editor position for " + activeFile_;
+            } else {
+                editorStateNotice = " | Saved editor file could not be reopened: " + fileError;
+            }
+        }
+    }
     canvas_=std::make_unique<ui::Canvas>(window_,width_,height_);
     surface_=canvas_->add<WorkspaceSurface>(this);surface_->setBounds(width_,height_);surface_->r={0,0,width_,height_};for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)surface_->setComposerText(c.draft);
-    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+editorRecoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");if(!projectTrusted_)status_+=" | Project untrusted; agent tools are disabled until you trust it.";
+    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+editorRecoveryNotice+editorStateNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");if(!projectTrusted_)status_+=" | Project untrusted; agent tools are disabled until you trust it.";
     canvas_->invalidate_all();return true;
 }
 
