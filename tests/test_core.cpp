@@ -677,6 +677,19 @@ int main() {
     assert(projectStore.resolveWriteProposal("proposal-alpha", "approved", &error));
     assert(projectStore.resolveWriteProposal("proposal-alpha", "applied", &error));
     assert(projectStore.loadPendingWriteProposals(&error).empty());
+    WriteProposalRecord interruptedProposal;
+    interruptedProposal.id = "proposal-interrupted";
+    interruptedProposal.runId = "run-alpha";
+    interruptedProposal.chatId = "legacy-chat";
+    interruptedProposal.filePath = "src/other.cpp";
+    interruptedProposal.proposedContent = "new";
+    interruptedProposal.baseContent = "old";
+    assert(projectStore.createWriteProposal(interruptedProposal, &error));
+    assert(projectStore.resolveWriteProposal("proposal-interrupted", "approved", &error));
+    RecoverySummary proposalRecovery;
+    assert(projectStore.recoverInterruptedState(&proposalRecovery, &error));
+    assert(proposalRecovery.unknownWriteProposals == 1);
+    assert(projectStore.loadPendingWriteProposals(&error).empty());
     projectStore.close();
     fs::remove(projectDbPath);
 
