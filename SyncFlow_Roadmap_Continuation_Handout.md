@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `ddf763db50de4d8439080791f9f188524b77af72`
+**Latest repository head inspected:** `0bb2bcafc53370f89a30294acd7034f242553153`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -375,7 +375,7 @@ Limitations:
 - Dropdown UI passed CI in run `53170983806` for `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7`. The subsequent path-input and Escape-focus refinements are newer and have not yet been validated by CI. Interactive X11 behavior has not been manually exercised; no local build was run.
 
 
-### 3.14 Project-scoped editor crash recovery — implemented, CI validation in progress
+### 3.14 Project-scoped editor crash recovery — implemented, CI-validated
 
 Changes:
 - `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
@@ -399,7 +399,7 @@ Limitations:
 - The database keeps one recovery snapshot per project, not multiple files/buffers.
 - Recovery is best-effort and only snapshots an existing text file; Save As/untitled recovery and a full recovery history are not implemented.
 - The base comparison is exact content comparison, not a cryptographic file hash.
-- CI run ID `53171836410` passed Configure, Build and Test for an earlier schema-v6 recovery implementation head. Run `53171926746` passed the explicit conflict/discard UI code. Run `53172002002` is validating the later 16 MiB guard and its regression test; no result was available at this handout update.
+- CI run ID `53171836410` passed Configure, Build and Test for an earlier schema-v6 recovery implementation head. Run `53171926746` passed the explicit conflict/discard UI code. Run `53172002002` passed Configure, Build and Test for commit `8dbbd2f6e2b8d4dbf82a9817df0d34b14d088292`, including the 16 MiB guard and its regression test.
 - No local build or manual X11 crash/restart test was run.
 
 
@@ -478,6 +478,10 @@ Verified project persistence and recent-project switching commits:
 - `f660f6d9c07cf3980239192edaf792847d5f21cd` — cap recovery snapshots at 16 MiB.
 - `8dbbd2f6e2b8d4dbf82a9817df0d34b14d088292` — test the 16 MiB recovery limit.
 - `8b37039814fec13ecb33860eaf6d54f6cad9d43b` — document editor recovery storage.
+- `ddf763db50de4d8439080791f9f188524b77af72` — update the roadmap handout for schema v6 recovery.
+- `d81ad92ec40141b2594a4450917ba929ce254015` — refresh next-chat prompt and validation state.
+- `0bb2bcafc53370f89a30294acd7034f242553153` — record schema v6 recovery CI success in README.
+
 
 ## 5. Validation state
 
