@@ -10,7 +10,7 @@ The SyncFlow event loop follows Xlive's idle-friendly event model: process pendi
 
 - `src/ui`: Xlib window, XIM input context, retained Xlive canvas surface, initial 70/30 workspace, splitters, Files, Chat History, Code Mapper, composer, and editor rendering.
 - `src/editor`: independent source scanner and editable document model. Token/fold/symbol offsets are byte offsets into UTF-8 source; visual text layout is handled through PangoCairo.
-- `src/core/file_service.cpp`: project-root path validation, symlink containment and atomic file replacement.
+- `src/core/file_service.cpp`: project-root directory descriptor, Linux `openat2`/safe `openat` fallback, no-symlink file reads, descriptor-relative temporary writes and atomic `renameat` replacement.
 - `src/core/chat_store.cpp`: SQLite storage for groups, chats, messages, drafts, attachments, tool calls and app/editor state.
 - `src/core/llm_client.cpp`: Gemini REST client, function declarations, tool execution and an event queue signaled to the UI through a non-blocking pipe.
 - `src/core/sandbox.cpp`: bubblewrap / optional Incus command execution boundary, argument-vector launch, output capture and resource limits.
