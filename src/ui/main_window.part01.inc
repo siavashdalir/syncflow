@@ -142,7 +142,7 @@
             }
             return;
         }
-        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty()||owner_->editorRecoveryConflict_||!owner_->store_.activeProjectTrusted())){
+        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty()||owner_->editorRecoveryConflict_||!owner_->projectTrusted_)){
             if(owner_->llmBusy_&&x>width_-240&&x<width_-160){
                 owner_->llm_.cancel();
                 owner_->status_="Cancelling model request and active sandbox command…";
@@ -168,9 +168,10 @@
                      owner_->pendingTextOverridePath_.empty()&&!owner_->editorRecoveryConflict_&&
                      !owner_->store_.activeProjectTrusted()&&x>width_-150&&x<width_-8){
                 std::string trustError;
-                if(owner_->store_.setActiveProjectTrusted(true,&trustError))
+                if(owner_->store_.setActiveProjectTrusted(true,&trustError)){
+                    owner_->projectTrusted_=true;
                     owner_->status_="Project trusted. File and command tools are now enabled.";
-                else owner_->status_="Could not trust project: "+trustError;
+                }else owner_->status_="Could not trust project: "+trustError;
                 owner_->canvas_->invalidate_all();
             }else if(x>width_-150&&x<width_-80){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(true);
