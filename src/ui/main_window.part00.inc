@@ -11,6 +11,7 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cctype>
 #include <ctime>
 #include <clocale>
 #include <cstdlib>
