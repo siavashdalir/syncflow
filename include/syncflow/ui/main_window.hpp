@@ -67,6 +67,7 @@ private:
     int instanceLockFd_ = -1;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false, editorRecoveryPending_ = false, editorRecoveryConflict_ = false;
+    bool projectTrusted_ = true;
     long long draftDeadlineMs_ = 0, editorRecoveryDeadlineMs_ = 0;
     std::uint64_t editorRecoveryStateId_ = 0;
     int width_ = 1500, height_ = 950;
