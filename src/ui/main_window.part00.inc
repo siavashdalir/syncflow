@@ -16,6 +16,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <poll.h>
+#include <json-c/json.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -48,6 +49,18 @@ std::string extension(const std::string& path) {
 std::string makeId(const char* prefix) {
     static unsigned long serial = 0;
     return std::string(prefix) + "-" + std::to_string((unsigned long)time(nullptr)) + "-" + std::to_string(++serial);
+}
+
+std::string jsonStringArray(const std::vector<std::string>& values) {
+    json_object* array = json_object_new_array();
+    if (!array) return "[]";
+    for (const auto& value : values) {
+        json_object_array_add(array, json_object_new_string_len(value.data(), static_cast<int>(value.size())));
+    }
+    const char* encoded = json_object_to_json_string_ext(array, JSON_C_TO_STRING_PLAIN);
+    std::string result = encoded ? encoded : "[]";
+    json_object_put(array);
+    return result;
 }
 
 std::size_t lineOffset(const editor::ScanResult& scan, int line) {
