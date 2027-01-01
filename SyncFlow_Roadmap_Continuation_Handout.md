@@ -553,7 +553,7 @@ Limitations:
 - GitHub Actions run ID `53177150392` passed Configure, Build and Test for schema v10 and project settings UI integration.
 
 
-### 3.22 External file-change protection for normal editor saves — implemented, CI pending
+### 3.22 External file-change protection for normal editor saves — implemented, CI-validated
 
 Changes:
 - `src/ui/main_window.part04.inc`
@@ -567,7 +567,7 @@ Changes:
 Limitations:
 - No automatic three-way merge or inline diff is provided; users choose reload or explicit overwrite.
 - Manual external-editor conflict interaction has not been tested under X11.
-- GitHub Actions run ID `53177504145` is validating the editor conflict UI and save-path changes.
+- GitHub Actions run ID `53177674903` passed Configure, Build and Test for the editor conflict UI and save-path changes.
 
 
 ## 4. Commits created in this batch
