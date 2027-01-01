@@ -381,7 +381,9 @@ bool ChatStore::ensureSchema(std::string* error) {
         {
             Statement legacy(db_, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='editor_state'");
             if (!legacy.ok()) { err(error, db_, "Inspect legacy editor state failed: "); return false; }
-            hasLegacyEditorState = sqlite3_step(legacy.p) == SQLITE_ROW;
+            const int legacyRc = sqlite3_step(legacy.p);
+            if (legacyRc == SQLITE_ROW) hasLegacyEditorState = true;
+            else if (legacyRc != SQLITE_DONE) { err(error, db_, "Read legacy editor state schema failed: "); return false; }
         }
         if (hasLegacyEditorState &&
             !exec(db_, "INSERT INTO project_editor_state(project_id,active_file,caret_offset,scroll_line,updated_at) "
