@@ -472,14 +472,20 @@ bool ChatStore::createCommandApproval(const CommandApprovalRecord& approval, std
         return false;
     }
     Statement q(db_, "INSERT INTO command_approvals(id,run_id,command_id,program,arguments_json,"
-                     "working_directory,sandbox_profile,decision,requested_at,decided_at) "
-                     "VALUES(?,?,?,?,?,?,?,?,?,NULL)");
+                     "working_directory,sandbox_profile,decision,requested_at,decided_at,risk_level,"
+                     "risk_reasons,destructive,network_capable,credential_sensitive,long_running) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,NULL,?,?,?,?,?,?)");
     if (!q.ok() || !q.text(1, approval.id) || !q.text(2, approval.runId) ||
         sqlite3_bind_int(q.p, 3, approval.commandId) != SQLITE_OK ||
         !q.text(4, approval.program) || !q.text(5, approval.argumentsJson) ||
         !q.text(6, approval.workingDirectory) || !q.text(7, approval.sandboxProfile) ||
         !q.text(8, approval.decision) ||
         sqlite3_bind_int64(q.p, 9, approval.requestedAt ? approval.requestedAt : now()) != SQLITE_OK ||
+        !q.text(10, approval.riskLevel) || !q.text(11, approval.riskReasons) ||
+        sqlite3_bind_int(q.p, 12, approval.destructive ? 1 : 0) != SQLITE_OK ||
+        sqlite3_bind_int(q.p, 13, approval.networkCapable ? 1 : 0) != SQLITE_OK ||
+        sqlite3_bind_int(q.p, 14, approval.credentialSensitive ? 1 : 0) != SQLITE_OK ||
+        sqlite3_bind_int(q.p, 15, approval.longRunning ? 1 : 0) != SQLITE_OK ||
         sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Create command approval failed: "); return false;
     }
@@ -510,7 +516,8 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
     std::vector<CommandApprovalRecord> approvals;
     if (!db_) { if (error) *error = "Database is not open."; return approvals; }
     Statement q(db_, "SELECT id,run_id,command_id,program,arguments_json,working_directory,"
-                     "sandbox_profile,decision,requested_at,decided_at "
+                     "sandbox_profile,decision,requested_at,decided_at,risk_level,risk_reasons,"
+                     "destructive,network_capable,credential_sensitive,long_running "
                      "FROM command_approvals WHERE run_id=? ORDER BY requested_at,id");
     if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load command approvals failed: "); return approvals; }
     int rc;
@@ -526,6 +533,12 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
         approval.decision = col(q.p, 7);
         approval.requestedAt = sqlite3_column_int64(q.p, 8);
         approval.decidedAt = sqlite3_column_type(q.p, 9) == SQLITE_NULL ? 0 : sqlite3_column_int64(q.p, 9);
+        approval.riskLevel = col(q.p, 10);
+        approval.riskReasons = col(q.p, 11);
+        approval.destructive = sqlite3_column_int(q.p, 12) != 0;
+        approval.networkCapable = sqlite3_column_int(q.p, 13) != 0;
+        approval.credentialSensitive = sqlite3_column_int(q.p, 14) != 0;
+        approval.longRunning = sqlite3_column_int(q.p, 15) != 0;
         approvals.push_back(std::move(approval));
     }
     if (rc != SQLITE_DONE) err(error, db_, "Load command approvals failed: ");
