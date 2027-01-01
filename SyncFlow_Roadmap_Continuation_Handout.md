@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `6e2a098e1765f841c20d0fa0c19345d573b65074`
+**Latest repository head inspected:** `701e164822bba665c3a2137b48b0f120bb2f93ff`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `6e2a098e1765f841c20d0fa0c19345d573b65074`.
+- Latest commit at handoff: `701e164822bba665c3a2137b48b0f120bb2f93ff`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -127,6 +127,32 @@ Important limitations:
 - No build or test was executed in this session.
 
 
+
+### 3.4 Sandbox process-launch and environment isolation — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/sandbox.hpp`, `src/core/sandbox.cpp`
+  - Resolve the sandbox launcher executable and construct argv/environment arrays in the parent process.
+  - Removed post-fork C++ vector allocation and PATH-searching `execvp`; the child now calls `execve` with prebuilt data.
+  - Restrict the child setup path to process/descriptor syscalls and immediate exec; fail closed if process setup or any resource limit cannot be applied.
+  - Close inherited host descriptors before executing the launcher, including the X11 connection, SQLite handle and LLM wake pipe. Use `close_range` where supported and a bounded descriptor-loop fallback.
+  - Give the host launcher a small environment allowlist. Bubblewrap now uses `--clearenv` and explicitly sets guest HOME, PATH and locale, preventing the Gemini API key and display/SSH-agent variables from entering sandboxed commands.
+  - Incus host-client configuration variables are limited to HOME and XDG config/runtime paths; they are not forwarded to the guest command.
+- `tests/test_core.cpp`
+  - Added a fake bubblewrap launcher regression test that sets sentinel Gemini/display variables and checks the host launcher does not inherit them and that `--clearenv` is present.
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`
+  - Documented process-launch, descriptor and environment boundaries.
+
+Engineering rationale:
+- Linux documents that after `fork()` in a multithreaded process, the child should call only async-signal-safe functions until `execve()`; GNU libc also marks PATH-searching `execvp()` as heap-unsafe. The implementation keeps the existing resource-limit and process-group behavior while removing child-side C++ allocation and environment inheritance. See the Linux `fork(2)` and GNU libc exec documentation.
+
+Remaining verification:
+- These changes were committed after the latest successful CI head and have not yet been compiled or tested.
+- Add stress tests that launch/cancel multiple sandbox processes while other threads allocate and use SQLite.
+- Verify descriptor cleanup and environment isolation under bubblewrap and Incus runtime configurations.
+- Confirm the fallback descriptor loop on kernels without `close_range`.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -181,16 +207,29 @@ All commits are on `main`:
 | `981e8c2520667cbe00bbfcd963aa4c93489b00e9` | Document runtime persistence of agent runs and command approvals |
 | `670ec30ecf905974c96c81a10a50744dc23a36b7` | Document fail-closed durable command approval integration |
 | `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f` | Update README with active run and approval persistence |
+| `bf7ff4245e6fe1535b04c452b784cbea4fd9dd0b` | Remove unsafe post-fork allocation and close inherited host descriptors |
+| `126580daf19bc6ff53161d886da413a9e114bff2` | Fail closed when sandbox process setup limits cannot be applied |
+| `535d8d93ea2a1d7ce333d019daa394668272d60a` | Pass an explicit environment to sandbox process launch |
+| `33cf7d3991bebe33ca252969dc0787a649e2896e` | Sanitize sandbox host and guest environments to prevent credential leakage |
+| `4eabb89cb2148d62dbd15904e59de4313b79af00` | Use portable close-on-exec pipe setup for sandbox launch |
+| `5b77c88dcc5c55a23c1a23113c5e9a49ef3f1beb` | Correct backslash validation character literal |
+| `34b19de3d51a413647e0b474640f6fbe9f9bceeb` | Test sandbox launcher environment and guest environment isolation |
+| `6ec42d7f47399878d2563d20c650985e391be306` | Document safer sandbox process launch and environment boundary |
+| `c71dff0604bb531132a41859d0dd6133ed28b4bf` | Document sandbox process and environment isolation hardening |
+| `f6f81b886704bd07a2e08a08483d1dcc2fa6121b` | Document sandbox environment and descriptor isolation |
+| `6af69441e55033083689f8b6e9f605834e55e01f` | Harden descriptor cleanup fallback for unlimited file descriptor limits |
+| `701e164822bba665c3a2137b48b0f120bb2f93ff` | Record verified CI baseline and pending sandbox hardening validation |
 
 ## 5. Validation state
 
-**Current batch: implementation committed; validation pending.**
+**Current batch: partial CI verification; latest sandbox changes pending.**
 
 - Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions run #70 / ID `53166074725` was observed in progress for an earlier code commit in this batch. The final head `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f` has not been confirmed green; no passing result is claimed.
-- No local build/test was run in this session. New migration, persistence and UI integration tests are present but unexecuted.
+- GitHub Actions run #75 / ID `53166161072` passed Configure, Build and Test for commit `6e2a098e1765f841c20d0fa0c19345d573b65074`.
+- The sandbox process-launch/environment changes after that commit are not included in run #75. Workflow lookup for latest code head `6af69441e55033083689f8b6e9f605834e55e01f` returned no run.
+- No local build/test was run. The new sandbox environment regression test is present but unexecuted.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the current `main` head. Implementation should continue in parallel with focused source review and test additions; unavailable CI must not block dependency-safe roadmap work. Prioritize a complete historical-v1 database fixture, migration rollback/recovery, run/approval lifecycle tests, UI behavior, command output/result audit events, Xlive build, `openat2` compatibility and parent-symlink resistance.
+The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility and parent-symlink stress resistance.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -223,10 +262,9 @@ The consolidated validation should run the complete configured CMake build and C
    - Unique proposal IDs and originating run identity.
    - Base file revision/hash and stale approval checks.
    - Diff preview, conflicts, multiple pending proposals.
-7. **Safe process launch (VERIFY-003)**
-   - Replace unsafe post-fork C++ allocation with `posix_spawnp` or equivalent.
-   - Preserve process-group cancellation, timeouts, limits and output capture.
-   - Add multithreaded stress tests.
+7. **Safe process launch (VERIFY-003, partial)**
+   - Add multithreaded stress tests for process launch/cancellation while other threads allocate and use SQLite.
+   - Verify resource-limit, process-group, timeout and output-capture behavior on supported kernels.
 8. **Command cancellation and run lifecycle**
    - User-facing cancellation of active command processes.
    - Propagate cancellation to process groups and Incus.
