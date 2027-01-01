@@ -145,7 +145,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 3;
+    constexpr int latestVersion = 4;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -230,6 +230,25 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v3 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=3", error, "SQLite schema v3 version update failed: ")) return false;
+        currentVersion = 3;
+    }
+
+    // Version 4 records the actual outcome and bounded output of an approved command.
+    if (currentVersion < 4) {
+        const char* ddl = R"SQL(
+ ALTER TABLE command_approvals ADD COLUMN execution_status TEXT NOT NULL DEFAULT 'not_started'
+   CHECK(execution_status IN ('not_started','running','completed','failed','timed_out','denied','cancelled','unknown'));
+ ALTER TABLE command_approvals ADD COLUMN exit_code INTEGER;
+ ALTER TABLE command_approvals ADD COLUMN timed_out INTEGER NOT NULL DEFAULT 0 CHECK(timed_out IN (0,1));
+ ALTER TABLE command_approvals ADD COLUMN stdout TEXT NOT NULL DEFAULT '';
+ ALTER TABLE command_approvals ADD COLUMN stderr TEXT NOT NULL DEFAULT '';
+ ALTER TABLE command_approvals ADD COLUMN completed_at INTEGER;
+ UPDATE command_approvals SET execution_status=CASE decision
+   WHEN 'allowed' THEN 'unknown' WHEN 'denied' THEN 'denied'
+   WHEN 'cancelled' THEN 'cancelled' ELSE 'not_started' END;
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v4 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=4", error, "SQLite schema v4 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
