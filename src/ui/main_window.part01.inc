@@ -53,6 +53,7 @@
 
     void handleKey(XKeyEvent& key, KeySym sym, const std::string& utf8) {
         if (!owner_) return;
+        if (sym == XK_Escape && directoryBrowserOpen_) { directoryBrowserOpen_ = false; projectMenuOpen_ = true; owner_->canvas_->invalidate_all(); return; }
         if (sym == XK_Escape && projectMenuOpen_) { projectMenuOpen_ = false; projectPathEntryOpen_ = false; projectPathInput_.set_focused(false); owner_->canvas_->invalidate_all(); return; }
         if (chatInput_.is_focused() || searchInput_.is_focused() || projectPathInput_.is_focused()) return;
         const bool ctrl = (key.state & ControlMask) != 0;
