@@ -50,6 +50,10 @@ public:
                             std::string* error = nullptr);
     std::optional<EditorRecoveryRecord> loadEditorRecovery(std::string* error = nullptr) const;
     bool clearEditorRecovery(std::string* error = nullptr);
+    bool createWriteProposal(const WriteProposalRecord& proposal, std::string* error = nullptr);
+    bool resolveWriteProposal(const std::string& proposalId, const std::string& status,
+                              std::string* error = nullptr);
+    std::vector<WriteProposalRecord> loadPendingWriteProposals(std::string* error = nullptr) const;
     std::string databasePath() const { return path_; }
 private:
     sqlite3* db_ = nullptr;
