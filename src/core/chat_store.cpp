@@ -333,6 +333,143 @@ bool ChatStore::appendMessage(const std::string& chatId, const ChatMessage& mess
     if (!transaction.commit()) { err(error, db_, "Append message commit failed: "); return false; }
     return true;
 }
+bool ChatStore::createRun(const AgentRunRecord& run, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (run.id.empty()) { if (error) *error = "Run ID must not be empty."; return false; }
+    Statement q(db_, "INSERT INTO agent_runs(id,chat_id,project_id,model_alias,status,started_at,finished_at,error) "
+                     "VALUES(?,?,?,?,?,?,?,?)");
+    if (!q.ok() || !q.text(1, run.id) ||
+        (run.chatId.empty() ? sqlite3_bind_null(q.p, 2) : !q.text(2, run.chatId)) ||
+        !q.text(3, run.projectId) || !q.text(4, run.modelAlias) || !q.text(5, run.status) ||
+        sqlite3_bind_int64(q.p, 6, run.startedAt ? run.startedAt : now()) != SQLITE_OK ||
+        (run.finishedAt ? sqlite3_bind_int64(q.p, 7, run.finishedAt) : sqlite3_bind_null(q.p, 7)) != SQLITE_OK ||
+        !q.text(8, run.error) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Create agent run failed: "); return false;
+    }
+    return true;
+}
+bool ChatStore::updateRun(const std::string& runId, const std::string& status,
+                          std::int64_t finishedAt, const std::string& errorText,
+                          std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (status != "queued" && status != "running" && status != "completed" &&
+        status != "failed" && status != "cancelled") {
+        if (error) *error = "Invalid agent run status.";
+        return false;
+    }
+    Statement q(db_, "UPDATE agent_runs SET status=?,finished_at=?,error=? WHERE id=?");
+    if (!q.ok() || !q.text(1, status) ||
+        (finishedAt ? sqlite3_bind_int64(q.p, 2, finishedAt) : sqlite3_bind_null(q.p, 2)) != SQLITE_OK ||
+        !q.text(3, errorText) || !q.text(4, runId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Update agent run failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) { if (error) *error = "Agent run does not exist."; return false; }
+    return true;
+}
+bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (event.runId.empty() || event.eventType.empty() || event.sequence < 0) {
+        if (error) *error = "Run event requires a run ID, event type and non-negative sequence.";
+        return false;
+    }
+    Statement q(db_, "INSERT INTO run_events(run_id,sequence,event_type,payload,created_at) VALUES(?,?,?,?,?)");
+    if (!q.ok() || !q.text(1, event.runId) ||
+        sqlite3_bind_int64(q.p, 2, event.sequence) != SQLITE_OK ||
+        !q.text(3, event.eventType) || !q.text(4, event.payload) ||
+        sqlite3_bind_int64(q.p, 5, event.createdAt ? event.createdAt : now()) != SQLITE_OK ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Append run event failed: "); return false;
+    }
+    return true;
+}
+std::vector<RunEventRecord> ChatStore::loadRunEvents(const std::string& runId,
+                                                      std::string* error) const {
+    std::vector<RunEventRecord> events;
+    if (!db_) { if (error) *error = "Database is not open."; return events; }
+    Statement q(db_, "SELECT id,run_id,sequence,event_type,payload,created_at "
+                     "FROM run_events WHERE run_id=? ORDER BY sequence");
+    if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load run events failed: "); return events; }
+    int rc;
+    while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) {
+        RunEventRecord event;
+        event.id = sqlite3_column_int64(q.p, 0);
+        event.runId = col(q.p, 1);
+        event.sequence = sqlite3_column_int64(q.p, 2);
+        event.eventType = col(q.p, 3);
+        event.payload = col(q.p, 4);
+        event.createdAt = sqlite3_column_int64(q.p, 5);
+        events.push_back(std::move(event));
+    }
+    if (rc != SQLITE_DONE) err(error, db_, "Load run events failed: ");
+    return events;
+}
+bool ChatStore::createCommandApproval(const CommandApprovalRecord& approval, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (approval.id.empty() || approval.runId.empty() || approval.commandId < 0 ||
+        approval.program.empty() || approval.decision != "pending") {
+        if (error) *error = "A new command approval requires IDs, a program and pending decision.";
+        return false;
+    }
+    Statement q(db_, "INSERT INTO command_approvals(id,run_id,command_id,program,arguments_json,"
+                     "working_directory,sandbox_profile,decision,requested_at,decided_at) "
+                     "VALUES(?,?,?,?,?,?,?,?,?,NULL)");
+    if (!q.ok() || !q.text(1, approval.id) || !q.text(2, approval.runId) ||
+        sqlite3_bind_int(q.p, 3, approval.commandId) != SQLITE_OK ||
+        !q.text(4, approval.program) || !q.text(5, approval.argumentsJson) ||
+        !q.text(6, approval.workingDirectory) || !q.text(7, approval.sandboxProfile) ||
+        !q.text(8, approval.decision) ||
+        sqlite3_bind_int64(q.p, 9, approval.requestedAt ? approval.requestedAt : now()) != SQLITE_OK ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Create command approval failed: "); return false;
+    }
+    return true;
+}
+bool ChatStore::resolveCommandApproval(const std::string& approvalId, const std::string& decision,
+                                       std::int64_t decidedAt, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (decision != "allowed" && decision != "denied" && decision != "cancelled") {
+        if (error) *error = "Command approval decision must be allowed, denied or cancelled.";
+        return false;
+    }
+    Statement q(db_, "UPDATE command_approvals SET decision=?,decided_at=? "
+                     "WHERE id=? AND decision='pending'");
+    if (!q.ok() || !q.text(1, decision) ||
+        sqlite3_bind_int64(q.p, 2, decidedAt ? decidedAt : now()) != SQLITE_OK ||
+        !q.text(3, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Resolve command approval failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Command approval does not exist or is no longer pending.";
+        return false;
+    }
+    return true;
+}
+std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::string& runId,
+                                                                    std::string* error) const {
+    std::vector<CommandApprovalRecord> approvals;
+    if (!db_) { if (error) *error = "Database is not open."; return approvals; }
+    Statement q(db_, "SELECT id,run_id,command_id,program,arguments_json,working_directory,"
+                     "sandbox_profile,decision,requested_at,decided_at "
+                     "FROM command_approvals WHERE run_id=? ORDER BY requested_at,id");
+    if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load command approvals failed: "); return approvals; }
+    int rc;
+    while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) {
+        CommandApprovalRecord approval;
+        approval.id = col(q.p, 0);
+        approval.runId = col(q.p, 1);
+        approval.commandId = sqlite3_column_int(q.p, 2);
+        approval.program = col(q.p, 3);
+        approval.argumentsJson = col(q.p, 4);
+        approval.workingDirectory = col(q.p, 5);
+        approval.sandboxProfile = col(q.p, 6);
+        approval.decision = col(q.p, 7);
+        approval.requestedAt = sqlite3_column_int64(q.p, 8);
+        approval.decidedAt = sqlite3_column_type(q.p, 9) == SQLITE_NULL ? 0 : sqlite3_column_int64(q.p, 9);
+        approvals.push_back(std::move(approval));
+    }
+    if (rc != SQLITE_DONE) err(error, db_, "Load command approvals failed: ");
+    return approvals;
+}
 bool ChatStore::saveAppState(const std::string& key, const std::string& value, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Statement q(db_, "INSERT INTO app_state(key,value,updated_at) VALUES(?,?,?) "
