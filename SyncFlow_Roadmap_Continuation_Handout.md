@@ -811,6 +811,10 @@ Verified project persistence and recent-project switching commits:
 - `539de970f9ae4eb848a38a39828bce40c37ce0a7` — document custom destination preference protection.
 - `2158f1fd7fbcb8dee590445c66bdfc66f235dc8a` — record expanded project overview CI success.
 
+
+- `57c30ae76b45d05b7d26fcc85e050f3bea70534c` — default LlmClient project tools to disabled unless explicitly enabled.
+- `0498c30103cedcb51a062b64214938bd8b1be359` — document fail-closed LLM tool API default.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
