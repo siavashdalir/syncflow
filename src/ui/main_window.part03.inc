@@ -222,6 +222,7 @@
 
     void clickGlobalBar(int x,int y){(void)y;if(projectMenuOpen_&&!(x>=90&&x<width_-430)){projectMenuOpen_=false;projectPathEntryOpen_=false;projectPathInput_.set_focused(false);}if(x>width_-420&&x<width_-305){static const std::array<const char*,4> a{"hydrogen","carbon","neon","argon"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->modelAlias_==p;});owner_->modelAlias_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-305&&x<width_-195){static const std::array<const char*,4>a{"low","medium","high","ultra"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->thinkLevel_==p;});owner_->thinkLevel_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-190&&x<width_-100){owner_->status_=owner_->sandbox_.isAvailable()?"Sandbox ready: "+owner_->sandbox_.backendName():"Sandbox unavailable: install bubblewrap or configure Incus";}else if(x>=90&&x<width_-430){
         projectMenuOpen_ = !projectMenuOpen_;
+        directoryBrowserOpen_ = false;
         if (!projectMenuOpen_) {
             projectPathEntryOpen_ = false;
             projectPathInput_.set_focused(false);
