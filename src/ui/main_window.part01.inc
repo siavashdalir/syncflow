@@ -142,7 +142,7 @@
             }
             return;
         }
-        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty()||owner_->editorRecoveryConflict_||!owner_->projectTrusted_)){
+        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty()||!owner_->pendingRelinkPath_.empty()||owner_->editorRecoveryConflict_||!owner_->projectTrusted_)){
             if(owner_->llmBusy_&&x>width_-240&&x<width_-160){
                 owner_->llm_.cancel();
                 owner_->status_="Cancelling model request and active sandbox command…";
@@ -151,6 +151,15 @@
                      !owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
                 const std::string path=owner_->pendingTextOverridePath_;
                 owner_->openFile(path,true);
+            }else if(!owner_->pendingRelinkPath_.empty()&&!owner_->hasPendingCommand_&&!owner_->hasPendingWrite_&&!owner_->llmBusy_&&
+                     owner_->pendingTextOverridePath_.empty()&&!owner_->editorRecoveryConflict_&&x>width_-150&&x<width_-8){
+                directoryBrowserRelinkPath_=owner_->pendingRelinkPath_;
+                browsePath_=owner_->files_.workspaceRoot();
+                browseScroll_=0;
+                refreshProjectDirectories();
+                projectMenuOpen_=false;
+                directoryBrowserOpen_=true;
+                owner_->canvas_->invalidate_all();
             }else if(owner_->editorRecoveryConflict_&&!owner_->hasPendingCommand_&&!owner_->hasPendingWrite_&&!owner_->llmBusy_&&
                      owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
                 std::string clearError;
@@ -219,10 +228,23 @@
             if (y >= by + bh - 36 && y <= by + bh - 10) {
                 if (x >= bx + 10 && x < bx + 10 + (bw - 30) / 2) {
                     const std::string path = browsePath_.string();
-                    directoryBrowserOpen_ = false;
-                    owner_->switchProject(path);
+                    if (!directoryBrowserRelinkPath_.empty()) {
+                        const std::string oldRoot = directoryBrowserRelinkPath_;
+                        owner_->relinkProject(oldRoot, path);
+                        if (owner_->pendingProjectPath_.empty() && owner_->pendingRelinkPath_.empty()) {
+                            directoryBrowserRelinkPath_.clear();
+                            directoryBrowserOpen_ = false;
+                        } else if (!owner_->pendingProjectPath_.empty()) {
+                            directoryBrowserRelinkPath_.clear();
+                            directoryBrowserOpen_ = false;
+                        }
+                    } else {
+                        directoryBrowserOpen_ = false;
+                        owner_->switchProject(path);
+                    }
                 } else if (x >= bx + 20 + (bw - 30) / 2 && x < bx + bw - 10) {
                     directoryBrowserOpen_ = false;
+                    directoryBrowserRelinkPath_.clear();
                     projectMenuOpen_ = true;
                 }
                 owner_->canvas_->invalidate_all();
