@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `6718d9863515b2e5a15117ddfa6864483ecc2ec2`
+**Latest repository head inspected:** `4bfd735390e828e30c977c23f97ac11184ab81c4`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `6718d9863515b2e5a15117ddfa6864483ecc2ec2`.
+- Latest commit at handoff: `4bfd735390e828e30c977c23f97ac11184ab81c4`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -154,6 +154,34 @@ Remaining verification:
 - Confirm the fallback descriptor loop on kernels without `close_range`.
 
 
+
+### 3.5 Command risk classification and approval review — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/command_policy.hpp`, `src/core/command_policy.cpp`
+  - Added a deterministic classifier for low/medium/high/critical command risk.
+  - Flags destructive file operations and Git history rewrites, network-capable Git/package-manager commands, credential-sensitive arguments, long-running build/test operations, and arbitrary interpreter execution.
+  - Classification considers the selected sandbox backend. Bubblewrap network isolation is distinguished from Incus, where the configured instance's network policy must be checked.
+  - Classification is advisory: every invocation still requires explicit user approval; no automatic approval or remembered policy is introduced.
+- `src/core/llm_client.cpp`, `include/syncflow/core/llm_client.hpp`
+  - Attach the classification to each command-approval event before it reaches the UI.
+- SQLite schema v3 and `ChatStore`
+  - Persist risk level, rationale and capability flags alongside the exact command invocation and approval decision.
+  - Existing v2 approvals receive a conservative `medium` default during migration.
+- `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
+  - Show risk level, destructive/network/credential/long-running flags and a rationale in the native approval overlay.
+  - Keep the existing explicit Allow/Deny requirement.
+- `tests/test_core.cpp`
+  - Added v2-to-v3 migration coverage, persisted risk metadata checks and classifier tests for destructive commands, forced Git pushes, secret paths, interpreter execution, builds and safe reads.
+- Updated CMake and canonical README/architecture/security documentation.
+
+Important limitations:
+- The classifier is heuristic and does not parse every command's semantics. It must not be treated as a substitute for sandbox enforcement or human review.
+- The current policy still asks for explicit approval for all commands; risk-based deny/step-up policy and project-scoped remembered approvals remain open.
+- Incus network capability is not inspected dynamically; the overlay warns that the configured instance policy must be checked.
+- New schema v3, classifier, UI and test changes have not yet completed CI validation.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -223,24 +251,45 @@ All commits are on `main`:
 | `4a38efc1c3ba4ae5420450b499ab08a2fc0cd58e` | Clarify FileService directory-rename race and security section numbering |
 | `52bf64a43aef2fba6b77cbc5edfb520d7e7f8aa9` | Record remaining FileService directory-rename race limitation |
 | `6718d9863515b2e5a15117ddfa6864483ecc2ec2` | Stress FileService against concurrent parent symlink substitution |
+| `f06d086feb0bb24fa286828ff650caa7bd12b0cd` | Add command risk classification contract |
+| `e063a5f4ad3267695fe4774aea28303a5f8d5155` | Implement command risk and capability classification |
+| `9339a145c01b32c133d7fbff0c8285edf8ff924a` | Build the command policy classifier |
+| `619936fce0537eb85f1984e625d864dafe288bbe` | Attach command classification to approval events |
+| `3d1851a2abdada255c0111ace611228b4656eb35` | Classify command risk before requesting user approval |
+| `43a6a13903031dc84d85a1a89b930cbc939564aa` | Add command risk metadata to persisted approval records |
+| `84408588e79fb2e1cf52db9e7f74b6568b5028de` | Add schema v3 for persisted command risk classifications |
+| `436fcd2734673080d114bf933270379a3b0941a2` | Persist and load command approval risk metadata |
+| `6c6b524579b3c9feae0d55429066844a5efc7707` | Track command risk classification in approval review state |
+| `df795f0e1d6a61e512f2be9b0559c2dbde6978b2` | Persist command classification and retain it for approval review |
+| `16f55a88bd96a1014fc57ff0a68b3c4ac1c16ea8` | Show command risk and capability reasons in approval overlay |
+| `b4195faa12870f39acb7493d09c0a4f77aa097e7` | Test schema v3 and command risk classification metadata |
+| `dff7330e94b71f2fa441999819c5b0ef563950b7` | Clarify ordered schema migration progression |
+| `0f308afec2733d10b0e8f0706743b32c9cfd8f0a` | Document command risk classification and schema v3 |
+| `d1d00f7ad3dba0829b5dcf40447364586d213111` | Document command risk classification and schema v3 |
+| `1f6161ab81f53fb3f25d12e435e12670a0d666e3` | Update README with command risk review |
+| `653f5bc2e74f1528cb060397d62386732f3ba8cf` | Expect schema v3 after upgrading a v1 database |
+| `18dfc2d85be4d45c8f369891dfb0a666be250f35` | Classify interpreter execution as high risk even with network disabled |
+| `cc222d8693b00548db2edc35ced6455a82e660bc` | Test elevated risk for interpreter execution |
+| `4bfd735390e828e30c977c23f97ac11184ab81c4` | Clear command risk review state after cancellation |
 
 ## 5. Validation state
 
-**Current batch: partial CI verification; latest sandbox and race-stress changes pending.**
+**Current batch: earlier CI passed; current sandbox/risk-classifier changes pending.**
 
 - Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #75 / ID `53166161072` passed Configure, Build and Test for commit `6e2a098e1765f841c20d0fa0c19345d573b65074`.
-- Sandbox process-launch/environment changes and the concurrent FileService symlink-substitution test were committed after that successful CI head. Workflow lookup for latest code head `6718d9863515b2e5a15117ddfa6864483ecc2ec2` returned no run.
-- No local build/test was run. The sandbox environment regression test and FileService race-stress test are present but unexecuted.
+- GitHub Actions run #112 / ID `53166946541` was observed in progress for current code head `4bfd735390e828e30c977c23f97ac11184ab81c4`; no result is available yet.
+- Run #75 predates sandbox process-launch/environment hardening, the FileService symlink stress test and schema v3/command risk classification. Its successful result must not be generalized to those later changes.
+- No local build/test was run. All tests added in the latest batch remain unexecuted locally.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, schema v3 migration, classifier and UI compile/tests, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
 ### Phase 0 — correctness, security and data integrity
 
 1. **Complete command approval broker (BUG-001, partial)**
-   - Add command risk classification and policy decisions.
+   - Add risk-based deny/step-up policy decisions and project-scoped remembered approvals that build on the advisory classifier.
    - Persist command execution outcome, stdout/stderr, timeout and artifact records in the run timeline.
    - Scope remembered approvals by project and policy.
    - Add dedicated tests for allow, deny, stale IDs, cancellation, multiple tool calls, and no-execution-before-approval.
