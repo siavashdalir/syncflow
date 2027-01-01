@@ -142,18 +142,33 @@
             const int menuX = 88, menuY = 38, menuW = 380, titleH = 27, rowH = 43;
             const int maxRows = std::max(1, (height_ - 110) / rowH);
             const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
+            const int footerY = menuY + titleH + rows * rowH + 4;
             if (x >= menuX && x < menuX + menuW && y >= menuY + titleH &&
                 y < menuY + titleH + rows * rowH) {
                 const int index = (y - menuY - titleH) / rowH;
                 if (index >= 0 && index < rows) {
                     const std::string path = projectMenuItems_[(std::size_t)index].second;
                     projectMenuOpen_ = false;
+                    projectPathEntryOpen_ = false;
+                    projectPathInput_.set_focused(false);
                     owner_->switchProject(path);
                     owner_->canvas_->invalidate_all();
                     return;
                 }
             }
+            if (x >= menuX && x < menuX + menuW && y >= footerY && y < footerY + 48) {
+                if (!projectPathEntryOpen_) {
+                    projectPathEntryOpen_ = true;
+                    projectPathInput_.set_focused(true);
+                } else {
+                    projectPathInput_.set_focused(true);
+                }
+                owner_->canvas_->invalidate_all();
+                return;
+            }
             projectMenuOpen_ = false;
+            projectPathEntryOpen_ = false;
+            projectPathInput_.set_focused(false);
         }
         const int topBar = 38;
         const int statusHeight = 18;
