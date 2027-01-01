@@ -26,7 +26,6 @@ private:
     void sendPrompt();
     void refreshFileList();
     void switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt = false);
-    void cycleRecentProject();
     void saveEditor();
     void openFile(const std::string& relativePath, bool textOverride = false, bool bypassDirtyPrompt = false);
     void selectChat(const std::string& groupId, const std::string& chatId);
