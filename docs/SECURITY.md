@@ -1,6 +1,6 @@
 # Security boundaries
 
-1. **Project-root file service.** File paths are relative to the selected workspace. Absolute paths, parent traversal and symlinks escaping the workspace root are rejected. Project writes use a temporary file and atomic replacement.
+1. **Project-root file service.** File I/O is anchored to an opened project-root directory descriptor. Linux `openat2` uses `RESOLVE_BENEATH`, `RESOLVE_NO_SYMLINKS` and `RESOLVE_NO_MAGICLINKS`; the fallback walks parent components with `openat(O_DIRECTORY|O_NOFOLLOW)` and opens the final file with `O_NOFOLLOW`. Writes create a private temporary file relative to the verified parent descriptor and replace the destination with `renameat`, so parent-path replacement cannot redirect the write outside the project. Absolute paths, parent traversal and symlink components are rejected.
 2. **Sensitive file filters for LLM file tools.** The LLM `read_file` and `propose_write_file` tools refuse common credential/configuration paths such as `.env*`, `.git`, `.ssh`, `.aws`, `.gnupg`, `.azure`, `.kube`, private key files and certificate containers. These filters do not replace a project-level secret-management policy.
 3. **Human approval for AI writes.** The model can propose a replacement but cannot directly write a file. SyncFlow only performs the write after the user approves it in the UI.
 4. **Argument-vector process launch.** `run_command` accepts an executable name and a string array. SyncFlow does not interpolate the model's arguments into a shell command string.
