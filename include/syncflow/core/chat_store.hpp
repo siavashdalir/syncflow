@@ -19,6 +19,8 @@ public:
     bool ensureProject(const std::string& canonicalRoot, std::string* projectId = nullptr, std::string* error = nullptr);
     std::vector<std::pair<std::string, std::string>> listProjects(std::string* error = nullptr) const;
     std::string activeProjectId() const { return activeProjectId_; }
+    bool activeProjectTrusted(std::string* error = nullptr) const;
+    bool setActiveProjectTrusted(bool trusted, std::string* error = nullptr);
     std::vector<ChatGroup> loadGroups(std::string* error = nullptr) const;
     bool saveGroup(const ChatGroup& group, std::string* error = nullptr);
     bool saveChat(const Chat& chat, std::string* error = nullptr);
