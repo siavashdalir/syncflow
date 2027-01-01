@@ -555,6 +555,9 @@ int main() {
     std::string alphaProject, betaProject;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaProject, &error));
     assert(alphaProject != "default");
+    auto recentProjects = projectStore.listProjects(&error);
+    assert(recentProjects.size() == 1);
+    assert(recentProjects.front().second == "/workspace/project-alpha");
     auto alphaGroups = projectStore.loadGroups(&error);
     assert(alphaGroups.size() == 1 && alphaGroups[0].chats.size() == 1);
 
@@ -579,6 +582,9 @@ int main() {
 
     assert(projectStore.ensureProject("/workspace/project-beta", &betaProject, &error));
     assert(betaProject != alphaProject);
+    recentProjects = projectStore.listProjects(&error);
+    assert(recentProjects.size() == 2);
+    assert(recentProjects.front().second == "/workspace/project-beta");
     assert(projectStore.loadGroups(&error).empty());
     assert(!projectStore.loadRun("run-alpha", &error));
     assert(projectStore.loadRunEvents("run-alpha", &error).empty());
@@ -609,6 +615,9 @@ int main() {
     std::string alphaAgain;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaAgain, &error));
     assert(alphaAgain == alphaProject);
+    recentProjects = projectStore.listProjects(&error);
+    assert(recentProjects.size() == 2);
+    assert(recentProjects.front().second == "/workspace/project-alpha");
     alphaGroups = projectStore.loadGroups(&error);
     assert(alphaGroups.size() == 1 && alphaGroups[0].id == "legacy-group");
     assert(projectStore.loadRun("run-alpha", &error));
