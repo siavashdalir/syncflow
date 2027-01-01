@@ -78,6 +78,43 @@ int main() {
     assert(rejectedPath.exitCode == -1);
     assert(rejectedPath.standardError.find("not a path") != std::string::npos);
 
+    // The trusted launcher receives a strict environment and bubblewrap is
+    // explicitly told to clear the guest environment before setting safe values.
+    const auto bwrapStub = temp / "bwrap";
+    {
+        std::ofstream script(bwrapStub);
+        script << "#!/bin/sh\n"
+                  "secret=clean\n"
+                  "[ \"${GEMINI_API_KEY+x}\" = x ] && secret=leaked\n"
+                  "display=clean\n"
+                  "[ \"${DISPLAY+x}\" = x ] && display=leaked\n"
+                  "clearenv=missing\n"
+                  "for arg in \"$@\"; do [ \"$arg\" = --clearenv ] && clearenv=present; done\n"
+                  "printf '%s %s %s\\n' \"$secret\" \"$display\" \"$clearenv\"\n";
+    }
+    assert(::chmod(bwrapStub.c_str(), 0755) == 0);
+    const char* oldPathValue = std::getenv("PATH");
+    const char* oldKeyValue = std::getenv("GEMINI_API_KEY");
+    const char* oldDisplayValue = std::getenv("DISPLAY");
+    const char* oldSandboxValue = std::getenv("SYNCFLOW_SANDBOX");
+    const std::string oldPath = oldPathValue ? oldPathValue : "";
+    const std::string oldKey = oldKeyValue ? oldKeyValue : "";
+    const std::string oldDisplay = oldDisplayValue ? oldDisplayValue : "";
+    const std::string oldSandbox = oldSandboxValue ? oldSandboxValue : "";
+    const bool hadPath = oldPathValue != nullptr, hadKey = oldKeyValue != nullptr;
+    const bool hadDisplay = oldDisplayValue != nullptr, hadSandbox = oldSandboxValue != nullptr;
+    assert(::setenv("PATH", temp.c_str(), 1) == 0);
+    assert(::setenv("GEMINI_API_KEY", "syncflow-test-secret", 1) == 0);
+    assert(::setenv("DISPLAY", ":test-secret-display", 1) == 0);
+    ::unsetenv("SYNCFLOW_SANDBOX");
+    const auto environmentResult = sandbox.run(temp.string(), "pwd", {});
+    if (hadPath) ::setenv("PATH", oldPath.c_str(), 1); else ::unsetenv("PATH");
+    if (hadKey) ::setenv("GEMINI_API_KEY", oldKey.c_str(), 1); else ::unsetenv("GEMINI_API_KEY");
+    if (hadDisplay) ::setenv("DISPLAY", oldDisplay.c_str(), 1); else ::unsetenv("DISPLAY");
+    if (hadSandbox) ::setenv("SYNCFLOW_SANDBOX", oldSandbox.c_str(), 1); else ::unsetenv("SYNCFLOW_SANDBOX");
+    assert(environmentResult.exitCode == 0);
+    assert(environmentResult.standardOutput.find("clean clean present") != std::string::npos);
+
     FileService files(temp);
     std::string error;
     auto contents = files.readFile("a.txt", &error);
