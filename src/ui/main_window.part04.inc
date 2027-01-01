@@ -166,6 +166,8 @@ void MainWindow::handleLlmEvents() {
                                                   (std::int64_t)time(nullptr), nullptr);
                     pendingApprovalId_.clear();
                     pendingCommandId_ = -1;
+                    pendingCommandArgs_.clear();
+                    pendingCommandClassification_ = CommandClassification{};
                     hasPendingCommand_ = false;
                 }
                 store_.updateRun(pendingRunId_, "cancelled", (std::int64_t)time(nullptr), event.text, nullptr);
