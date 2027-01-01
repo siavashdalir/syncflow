@@ -570,6 +570,16 @@ Limitations:
 - GitHub Actions run ID `53177674903` passed Configure, Build and Test for the editor conflict UI and save-path changes.
 
 
+### 3.23 Project overview includes active model preferences — implemented, CI queued
+
+Changes:
+- `src/ui/main_window.part03.inc`
+  - The recent-project overview now also shows the active model alias and thinking level alongside chat count, project entries and trust/tool state.
+- Updated README and architecture documentation.
+
+- GitHub Actions run ID `53177934411` is queued for the dropdown overview update.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -788,6 +798,11 @@ Verified project persistence and recent-project switching commits:
 - `11bf4603f6b6615494c47f41186245d533bcf44b` — document editor conflict protection in README.
 - `58d2f27ce6d0864bd97083228cc61dfa3298b677` — document editor conflict handling architecture.
 - `53a728e3b92f60760fd9c63121b6a3a41cbddcc4` — document external-change overwrite protection security.
+
+
+- `299988c33b12f729bd08e51ce18bd8d63dab3611` — include model/thinking preferences in project overview.
+- `9225aad9bdcf86ec7f5c714c4e39695f21bb452e` — document model preferences in README project overview.
+- `5c7a4ea8e12af4c3ba83840a82c37a99dd000470` — document model preferences in architecture project overview.
 
 ## 5. Validation state
 
