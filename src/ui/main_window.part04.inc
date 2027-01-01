@@ -455,6 +455,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     draftDirty_ = false;
     activeFile_.clear();
     editorBaseContent_.clear();
+    editorRecoveryPath_.clear();
     editor_.setText("", "text");
     editor_.markSaved();
     editorRecoveryStateId_ = editor_.stateId();
@@ -504,9 +505,13 @@ void MainWindow::saveEditor(){
         editorRecoveryStateId_=editor_.stateId();
         editorRecoveryPending_=false;
         std::string recoveryError;
-        if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
-            status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
-        else status_="Saved "+activeFile_;
+        if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
+            if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
+                status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
+            else editorRecoveryPath_.clear();
+        }else{
+            status_="Saved "+activeFile_+"; recovery snapshot for "+editorRecoveryPath_+" was retained.";
+        }
         refreshFileList();
         if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
     }
@@ -548,7 +553,10 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     editorBaseContent_=*data;
     editorRecoveryStateId_=editor_.stateId();
     editorRecoveryPending_=false;
-    store_.clearEditorRecovery(nullptr);
+    if(editorRecoveryPath_.empty()||editorRecoveryPath_==p){
+        store_.clearEditorRecovery(nullptr);
+        editorRecoveryPath_.clear();
+    }
     editorScrollLine_=0;
     status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";
     if(textOverride)status_+=" | explicit text override";
