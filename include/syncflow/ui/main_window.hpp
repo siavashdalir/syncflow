@@ -49,7 +49,8 @@ private:
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
-    std::string pendingCommandText_;
+    std::string pendingCommandText_, pendingCommandProgram_;
+    std::vector<std::string> pendingCommandArgs_;
     std::vector<std::string> attachedFiles_, fileList_;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false;
