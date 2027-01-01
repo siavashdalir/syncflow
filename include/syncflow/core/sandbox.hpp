@@ -18,6 +18,8 @@ public:
                       int timeoutMs = 120000, std::size_t outputLimit = 2*1024*1024) const;
     static const std::vector<std::string>& defaultAllowedPrograms();
 private:
-    SandboxResult runProcess(const std::vector<std::string>& argv, int timeoutMs, std::size_t outputLimit) const;
+    SandboxResult runProcess(const std::vector<std::string>& argv,
+                             const std::vector<std::string>& environment,
+                             int timeoutMs, std::size_t outputLimit) const;
 };
 }
