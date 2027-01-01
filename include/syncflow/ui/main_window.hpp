@@ -22,7 +22,7 @@ private:
     bool initialize();
     void handleEvent(XEvent& event);
     void handleLlmEvents();
-    void saveDraft();
+    bool saveDraft();
     void sendPrompt();
     void refreshFileList();
     void switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt = false);
