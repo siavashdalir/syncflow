@@ -226,7 +226,7 @@
         }
         if (projectMenuOpen_ && y >= 38) {
             const int menuX = 88, menuY = 38, menuW = 380, titleH = 27, rowH = 43;
-            const int maxRows = std::max(1, (height_ - 110) / rowH);
+            const int maxRows = std::max(1, (height_ - 180) / rowH);
             const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
             const int footerY = menuY + titleH + rows * rowH + 4;
             if (x >= menuX && x < menuX + menuW && y >= menuY + titleH &&
