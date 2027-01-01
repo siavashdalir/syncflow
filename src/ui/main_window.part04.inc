@@ -649,12 +649,24 @@ void MainWindow::approveWrite(bool yes) {
     if (pendingWriteQueue_.empty()) { activatePendingWrite(); return; }
     const WriteProposalRecord proposal = pendingWriteQueue_.front();
     std::string error;
+    auto recordProposalEvent = [&](const std::string& eventType, const std::string& payload) {
+        std::string readError;
+        const auto events = store_.loadRunEvents(proposal.runId, &readError);
+        RunEventRecord event;
+        event.runId = proposal.runId;
+        event.sequence = events.empty() ? 0 : events.back().sequence + 1;
+        event.eventType = eventType;
+        event.payload = payload;
+        event.createdAt = (std::int64_t)time(nullptr);
+        store_.appendRunEvent(event, nullptr);
+    };
     if (!yes) {
         if (!store_.resolveWriteProposal(proposal.id, "rejected", &error)) {
             status_ = "Could not persist write rejection: " + error;
             if (canvas_) canvas_->invalidate_all();
             return;
         }
+        recordProposalEvent("write_proposal_rejected", proposal.filePath);
         status_ = "Rejected write proposal for " + proposal.filePath;
     } else {
         if (!store_.resolveWriteProposal(proposal.id, "approved", &error)) {
@@ -677,6 +689,7 @@ void MainWindow::approveWrite(bool yes) {
                 if (canvas_) canvas_->invalidate_all();
                 return;
             }
+            recordProposalEvent("write_proposal_stale", proposal.filePath);
             status_ = "Rejected stale write proposal for " + proposal.filePath +
                 "; the file changed after the proposal was created.";
         } else {
@@ -687,11 +700,13 @@ void MainWindow::approveWrite(bool yes) {
                     if (canvas_) canvas_->invalidate_all();
                     return;
                 }
+                recordProposalEvent("write_proposal_failed", proposal.filePath + "\\n" + writeError);
                 status_ = "Write failed: " + writeError;
             } else {
                 if (!store_.resolveWriteProposal(proposal.id, "applied", &error))
                     status_ = "Saved " + proposal.filePath + "; proposal result could not be persisted and will recover as unknown: " + error;
                 else status_ = "Approved and saved " + proposal.filePath;
+                recordProposalEvent("write_proposal_applied", proposal.filePath);
                 for (auto& group : groups_) for (auto& chat : group.chats) if (chat.id == proposal.chatId) {
                     ChatMessage note;
                     note.role = "ai";
