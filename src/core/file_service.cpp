@@ -98,18 +98,31 @@ bool FileService::writeFile(const std::string& relativePath, const std::string& 
     int fd = ::mkstemp(name.data());
     if (fd < 0) { setError(error, "Unable to create temporary file: " + std::string(std::strerror(errno))); return false; }
     bool ok = true;
-    if (preserveMode && ::fchmod(fd, destinationMode) != 0) ok = false;
+    int savedErrno = 0;
+    if (preserveMode && ::fchmod(fd, destinationMode) != 0) {
+        ok = false;
+        savedErrno = errno;
+    }
     size_t offset = 0;
-    while (offset < contents.size()) {
+    while (ok && offset < contents.size()) {
         ssize_t n = ::write(fd, contents.data() + offset, contents.size() - offset);
         if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) { ok = false; break; }
+        if (n <= 0) {
+            ok = false;
+            savedErrno = errno;
+            break;
+        }
         offset += static_cast<size_t>(n);
     }
-    if (ok && ::fsync(fd) != 0) ok = false;
-    int savedErrno = errno;
+    if (ok && ::fsync(fd) != 0) {
+        ok = false;
+        savedErrno = errno;
+    }
     ::close(fd);
-    if (ok && ::rename(name.data(), path.c_str()) != 0) { ok = false; savedErrno = errno; }
+    if (ok && ::rename(name.data(), path.c_str()) != 0) {
+        ok = false;
+        savedErrno = errno;
+    }
     if (!ok) { ::unlink(name.data()); setError(error, "Atomic file write failed: " + std::string(std::strerror(savedErrno))); return false; }
     return true;
 }
