@@ -538,21 +538,21 @@ All commits are on `main`:
 | `e9565970f479374717bcd5b80b053f432733768a` | Record successful bounded file discovery and read CI validation |
 | `903c8912ae8e12c11e2affa60879a568c9a76ec6` | Document editor dirty revision tracking and navigation guard |
 | `3b4b93a597601b2246ffae03242a485dea488c79` | Document unsaved editor data-loss protection |
-| `6f746f4a3fca5f11c5c3db8c02a8f56c1e84f8a5` | Add project registry and active project API to ChatStore |
-| `4cf11d6a33e1e7c5f0e96d0d12adbd7d3eaa31e0` | Migrate chats and runs to project-scoped persistence schema v5 |
-| `73c0672a0b0c2cfe7a3a4c2b8d7a4b75e4d0d82f` | Register stable project identities and migrate legacy workspace data |
-| `a39ccbfe2d1e88f3e6c5a9e9d4a13b0e7eec4b33` | Scope chat groups and chats to the active project |
-| `d2ea35b1d3c6a4e1f2a7b9c8d5e0f1a2b3c4d5e6` | Enforce active project ownership for drafts and messages |
-| `596f88d2e7c6b4a9d1f0e3c5b7a8d9e0f1a2b3c4` | Enforce project ownership for agent runs and run timelines |
-| `1e6602c4d8a7b9f0e3c5d6a8b1f2e4c7d9a0b3c5` | Enforce project ownership for command approvals and execution results |
-| `0234b2c1d5e7f9a0b3c6d8e1f4a7b9c2d5e8f0a1` | Register the canonical project before loading scoped data and recovery |
-| `6cd250a3e4f7b8c1d9a0e2f5b6c8d1a3e4f7b9c0` | Test schema v5 project registry migration from legacy versions |
-| `bb38c7d5a1e4f6b9c0d2e5a8f1b3c6d9e0a2f4b7` | Reset active project context when closing ChatStore |
-| `e16dd8f7a2b5c9e1d4f6a8b0c3e5f7a9b1d2c4e6` | Test project isolation and migration of legacy chat data |
-| `bda0aff1e3c5d7a9b2f4c6e8d0a1b3c5e7f9a2d4` | Expect schema v5 after all legacy database migrations |
-| `d024b274c8a1e5f7b9d3c6e0a2f4b7d9e1c3a5f6` | Document project-scoped chat and run persistence |
-| `40e0b56a2d7f9c1e4a6b8d0f3c5e7a9b1d2f4c6e` | Document schema v5 project registry and data scoping |
-| `b55e288a7c9d0e1f3a5b6c8d9e0f2a4b6c8d0e1f` | Document project-scoped persistence and isolation checks |
+| `6f746fb2a24ada1276b0d02541f21114f60cc273` | Add project registry and active project API to ChatStore |
+| `4cf11ddaa8cd4738d8c20c5d4de4f6b269d38e13` | Migrate chats and runs to project-scoped persistence schema v5 |
+| `73c067af47dc89488a65595ca8599373b0088265` | Register stable project identities and migrate legacy workspace data |
+| `a39ccbac488c08ab7b947d956d5cd03755b9f3a3` | Scope chat groups and chats to the active project |
+| `d2ea355e3535edbec949e7b89645c46d35d19f3c` | Enforce active project ownership for drafts and messages |
+| `596f88e879042da6b5dc9fb0c0c919aedf07110d` | Enforce project ownership for agent runs and run timelines |
+| `1e6602aa616869fa05ddf2aee5ecfc40e5fd98d2` | Enforce project ownership for command approvals and execution results |
+| `0234b2bf92988dbf0c7c05ab1eeccaae47385964` | Register the canonical project before loading scoped data and recovery |
+| `6cd2501a9fe3d83f2c7d4b2251b3a42f0bede218` | Test schema v5 project registry migration from legacy versions |
+| `bb38c79000e2b8508a31b7db1ae8d8e985d13523` | Reset active project context when closing ChatStore |
+| `e16dd848d71c5a0f351016f8f14fe6a409e73aab` | Test project isolation and migration of legacy chat data |
+| `bda0affd2db97800fa79ca77e4ae9ca4010fbb22` | Expect schema v5 after all legacy database migrations |
+| `d024b27470a443fb485b2b4d34d043364032dee5` | Document project-scoped chat and run persistence |
+| `40e0b56e632f9511e74e1e92ccd598102f8494c2` | Document schema v5 project registry and data scoping |
+| `b55e288fa27cb6de8470fa4d6265f29d2c0cb272` | Document project-scoped persistence and isolation checks |
 | `feb0a5cc467d2e4bd0f5105a79c7616a5acf3aa2` | Document architecture notes for project-scoped persistence |
 | `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` | Use the active default project in legacy run persistence test |
 | `ce8403ee05ff25e217c287e35ab872d61a1438f5` | Assert persisted run project identity matches active default project |
