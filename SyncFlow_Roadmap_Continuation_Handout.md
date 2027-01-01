@@ -474,6 +474,29 @@ Limitations:
 - Manual X11 interaction and runtime attempts to force unexpected tool calls in an untrusted project were not performed.
 
 
+### 3.18 Workspace relinking for moved projects — implemented, Build/Test passed
+
+Changes:
+- `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Added `relinkProject(oldRoot,newRoot)`, preserving the existing project ID and trust state.
+  - An empty duplicate destination placeholder may be removed transactionally; populated destinations are rejected rather than merged.
+  - Existing project data remains attached to the original project identity.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
+  - If opening a recent project fails because its root is missing, the status bar offers **Relink project**.
+  - The graphical directory browser lets the user select the moved folder and relink the old root.
+  - Save/Discard/Cancel protects dirty editor content before relinking.
+  - Supports relinking onto the current empty project root and reloading the original project's chats/trust state.
+- `tests/test_core.cpp`
+  - Tests project ID/trust preservation, empty-destination replacement and rejection of populated destination roots.
+
+Limitations:
+- Relinking changes the registry association; it does not move files or merge two populated projects.
+- If the destination path is already registered to a populated project, the operation is refused.
+- If startup is configured with a missing `SYNCFLOW_WORKSPACE`, launch with the new folder or without that stale override to reach the UI relink flow.
+- GitHub Actions run `53175019153` passed Configure, Build and Test for the database relink API and identity/trust tests. Run `53175151164` passed Build and Test for the integrated UI relink flow; the workflow completion step was still pending at the last check.
+- No manual X11 relink test was run.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -634,15 +657,15 @@ Verified project persistence and recent-project switching commits:
 
 ## 5. Validation state
 
-**Project persistence, recent-project UI, editor recovery, durable write proposals and compare-before-write are CI-validated. The graphical directory browser passed CI in run `53173607398`; the later 2,048-entry truncation notice is a small follow-up.**
+**Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
 
-- GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
-- GitHub Actions run ID `53170548155` failed Test (Build passed) for `7712c5ab9f2e17de2170a016829fc0cc4119e776`. The recency-order test exposed one-second timestamp ties in `ensureProject()`.
-- Commit `e4cfcdc17046e3822a5021128f7dde2850d14a39` made project `last_opened_at` values monotonic. GitHub Actions run ID `53170698907` passed Configure, Build and Test for that commit.
-- GitHub Actions run ID `53170873137` failed Build for the first Escape/menu hit-test placement because click-only variables were accidentally inserted into the draw method. Commit `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7` moved hit testing into the click handler. GitHub Actions run ID `53170983806` then passed Configure, Build and Test for that code head.
-- GitHub Actions run ID `53173099445` passed Configure, Build and Test for descriptor-anchored compare-before-write and existing/new-file stale-write regression tests.
-- GitHub Actions run ID `53173470210` failed Build because the browser referenced nonexistent `surface_panel`; commits `6c9a005d97e9d10887cfe1334156fa9ce5744632` and `25b798313fd7ffb9be8e52cd9eb3e8d3133b39aa` correct the token and remove an unused local. Run ID `53173607398` is validating the corrected browser head.
-- No local build/test or manual X11 validation was run.
+- GitHub Actions run `53173099445` passed Configure, Build and Test for descriptor-anchored compare-before-write and existing/new-file stale-write regression tests.
+- GitHub Actions run `53173607398` passed Configure, Build and Test for the graphical project directory browser.
+- GitHub Actions run `53174474436` passed Configure, Build and Test for schema v8 trust defaults, explicit trust persistence and LLM tool gating.
+- GitHub Actions run `53175019153` passed Configure, Build and Test for project relinking, stable identity/trust preservation, empty-destination cleanup and populated-destination rejection.
+- GitHub Actions run `53175151164` passed Build and Test for the integrated UI relink flow; its workflow completion step was still pending at the last check.
+- Earlier failures were corrected: run `53173470210` exposed an unavailable `surface_panel` token; the browser was changed to `surface_base`, then run `53173607398` passed.
+- No local build/test or manual X11 interaction/crash-restart/relink validation was performed.
 
 ## 6. Remaining roadmap — completed items removed
 
