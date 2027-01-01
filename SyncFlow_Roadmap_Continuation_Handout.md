@@ -815,6 +815,10 @@ Verified project persistence and recent-project switching commits:
 - `57c30ae76b45d05b7d26fcc85e050f3bea70534c` — default LlmClient project tools to disabled unless explicitly enabled.
 - `0498c30103cedcb51a062b64214938bd8b1be359` — document fail-closed LLM tool API default.
 
+
+- `9891146aa3da3ad8c8aa048ed912b766414fcbd9` — record refined relink destination validation CI result.
+- `1b3aa13c47668622106872e979e53297481462a6` — record fail-closed LLM project-tool API CI validation.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
