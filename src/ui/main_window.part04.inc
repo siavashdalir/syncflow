@@ -60,7 +60,8 @@ bool MainWindow::initialize() {
         RecoverySummary recovered;
         std::string recoveryError;
         if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
-            recoveryNotice = " | Recovery error: " + recoveryError;
+            std::fprintf(stderr, "SyncFlow cannot recover interrupted work: %s\n", recoveryError.c_str());
+            return false;
         } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults) {
             recoveryNotice = " | Recovered " + std::to_string(recovered.interruptedRuns) +
                 " interrupted run(s), cancelled " + std::to_string(recovered.cancelledApprovals) +
