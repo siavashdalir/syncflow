@@ -191,8 +191,8 @@
     void drawProjectMenu(fw::Cairo& c) {
         if (!projectMenuOpen_) return;
         const auto& t = theme::active_tokens();
-        const int x = 88, y = 38, w = 380, titleH = 27, rowH = 43;
-        const int maxRows = std::max(1, (height_ - 180) / rowH);
+        const int x = 88, y = 38, w = 420, titleH = 68, rowH = 43;
+        const int maxRows = std::max(1, (height_ - 220) / rowH);
         const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
         const int footerH = projectPathEntryOpen_ ? 46 : 36;
         const int h = titleH + rows * rowH + footerH + 8;
@@ -200,6 +200,15 @@
         drawRaw(c, x + 12, y + 18, "Recent projects", 11, t.text_primary, true);
         if (!owner_->llmBusy_ && !owner_->hasPendingCommand_ && !owner_->hasPendingWrite_)
             drawButton(c, {x + w - 96, y + 4, 86, 20}, owner_->projectTrusted_ ? "Revoke trust" : "Trust project", !owner_->projectTrusted_);
+        const std::string root = owner_->files_.workspaceRoot().string();
+        c.text_ellipsized_raw(x + 12, y + 39, w - 24, 16, root, 8.5, t.text_secondary);
+        std::size_t chatCount = 0;
+        for (const auto& group : owner_->groups_) chatCount += group.chats.size();
+        const std::string overview = "Chats: " + std::to_string(chatCount) +
+            "  |  Project entries: " + std::to_string(owner_->fileList_.size()) +
+            (owner_->fileListTruncated_ ? "+" : "") +
+            "  |  Agent tools: " + (owner_->projectTrusted_ ? "enabled" : "disabled");
+        c.text_ellipsized_raw(x + 12, y + 55, w - 24, 14, overview, 8.2, t.text_muted);
         for (int i = 0; i < rows; ++i) {
             const auto& project = projectMenuItems_[(std::size_t)i];
             const int ry = y + titleH + i * rowH;
