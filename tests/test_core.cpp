@@ -359,7 +359,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 2);
+    assert(sqlite3_column_int(schemaVersion, 0) == 3);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
