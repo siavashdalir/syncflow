@@ -122,7 +122,7 @@
                     }
                 }
             }else if(x>width_-150&&x<width_-80){
-                if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->pendingClose_=false;owner_->running_=false;}
+                if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->saveEditorState();owner_->pendingClose_=false;owner_->running_=false;}
                 else if(!owner_->pendingProjectPath_.empty()){
                     const std::string path=owner_->pendingProjectPath_;
                     const std::string oldRoot=owner_->pendingRelinkPath_;
