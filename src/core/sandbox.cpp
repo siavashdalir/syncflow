@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <sys/syscall.h>
@@ -100,8 +101,16 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,con
   closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(INT_MAX));
 
  int outPipe[2],errPipe[2];
- if(::pipe2(outPipe,O_CLOEXEC)!=0){result.standardError=std::strerror(errno);return result;}
- if(::pipe2(errPipe,O_CLOEXEC)!=0){const int saved=errno;::close(outPipe[0]);::close(outPipe[1]);result.standardError=std::strerror(saved);return result;}
+ if(::pipe(outPipe)!=0){result.standardError=std::strerror(errno);return result;}
+ if(::pipe(errPipe)!=0){const int saved=errno;::close(outPipe[0]);::close(outPipe[1]);result.standardError=std::strerror(saved);return result;}
+ for(int fd:{outPipe[0],outPipe[1],errPipe[0],errPipe[1]}){
+  const int descriptorFlags=::fcntl(fd,F_GETFD);
+  if(descriptorFlags<0||::fcntl(fd,F_SETFD,descriptorFlags|FD_CLOEXEC)<0){
+   const int saved=errno;
+   ::close(outPipe[0]);::close(outPipe[1]);::close(errPipe[0]);::close(errPipe[1]);
+   result.standardError=std::strerror(saved);return result;
+  }
+ }
 
  const pid_t pid=::fork();
  if(pid==0){
