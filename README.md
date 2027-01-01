@@ -1,0 +1,1 @@
+SyncFlow — native Linux C++ AI workspace. Build instructions and implementation status are being added in this initial repository commit.
