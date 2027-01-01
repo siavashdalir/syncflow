@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `d8d8573840a1cfcb9b2150f0fdfc1508e085c69a`
+**Latest repository head inspected:** `2f9d4ee08aea16c61a1387ed8650f213c105b89d`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -403,7 +403,7 @@ Limitations:
 - No local build or manual X11 crash/restart test was run.
 
 
-### 3.15 Durable multi-proposal review queue — implemented, latest UI validation pending
+### 3.15 Durable multi-proposal review queue — implemented, CI-validated
 
 Changes:
 - `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
@@ -427,7 +427,7 @@ Limitations:
 - Stale detection uses exact base-content comparison, not a cryptographic hash or atomic compare-and-swap write; a concurrent external writer could still race between comparison and replacement.
 - The review card previews one line of before/proposed content rather than a complete unified diff.
 - The queue is capped at eight pending proposals per project and 16 MiB per content field.
-- GitHub Actions run ID `53172637496` passed Configure, Build and Test for the schema-v7 queue API and regression tests. Run ID `53172752708` is validating the latest integrated UI preview/timeline code; no result was available at handoff time.
+- GitHub Actions run ID `53172637496` passed Configure, Build and Test for the schema-v7 queue API and regression tests. Run ID `53172752708` also passed Configure, Build and Test for the integrated queue UI, stale-base checks, review preview and run-timeline updates. A small follow-up makes empty existing files display distinctly from new files; that last preview refinement is newer than the green run.
 - No local build or manual X11 multi-proposal test was run.
 
 
@@ -528,6 +528,12 @@ Verified project persistence and recent-project switching commits:
 - `3e06fc02c5df9d049df5546e1807494133a394c1` — test interrupted approved proposal recovery.
 - `6f71ce2b07c1b165c136fb0771d36cdce7f4fca3` — add write proposal preview card.
 - `d8d8573840a1cfcb9b2150f0fdfc1508e085c69a` — render proposal review preview.
+- `2a4c08088cb404f731ae7b253bcd336ec21c49f5` — record proposal decisions and outcomes in run timelines.
+- `f19a0292bebb93b4cb3fbfa91a07558a7946684c` — track whether proposal base existed.
+- `563074a54b9b8c69c0c7b9328b96b6cf19ba612d` — preserve base-existence state in proposal UI.
+- `ba429c7bdc19d249306fdb4c0700f795114427b1` — distinguish empty existing files from new files in preview.
+- `2f9d4ee08aea16c61a1387ed8650f213c105b89d` — record successful proposal queue CI validation in README.
+
 - `d2d26b2daa71b0bf642eed09cb3116c0cc0faa2b` — document schema v7 proposal storage.
 - `62c9d92de11148c277a4b0030dc6d326ec52c330` — document proposal stale-base validation.
 - `1d1bc0a1b80863316cc899142896de5db4b3c17e` — document proposal queue security policy.
@@ -707,7 +713,7 @@ Verified project persistence and recent-project switching commits:
 > Current focus:
 > 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. Run `53170698907` passed the monotonic recency fix, and run `53170983806` passed the dropdown/Escape code head. Next, validate the absolute-path input and implement a graphical directory browser, workspace relinking and project trust/overview.
 > 2. Finish the project experience: validate the dropdown's absolute-path input, add a graphical directory browser, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
-> 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; strengthen proposal stale-write atomicity/full diff; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence. Extend editor recovery beyond one buffer per project and add external-change detection.
+> 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; atomic stale-write compare-and-swap/full diff; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence. Extend editor recovery beyond one buffer per project and add external-change detection.
 > 4. Continue Phases 1–6 in dependency order, including provider adapters, context engine, editor intelligence, sandbox/Git broker, module permissions, accessibility/localization, packaging and release validation.
 >
 > At every substantial milestone, update README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` in place where relevant; commit coherent changes directly to `main`; update this same root handout, removing only completed roadmap items; record exact commit IDs and validation evidence; and rewrite this embedded next-chat prompt for the following chat. Never create a parallel handout, changelog or session log.
