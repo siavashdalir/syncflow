@@ -26,7 +26,7 @@ private:
     void sendPrompt();
     void refreshFileList();
     void saveEditor();
-    void openFile(const std::string& relativePath, bool textOverride = false);
+    void openFile(const std::string& relativePath, bool textOverride = false, bool bypassDirtyPrompt = false);
     void selectChat(const std::string& groupId, const std::string& chatId);
     void createGroup();
     void createChat(const std::string& groupId);
@@ -47,7 +47,7 @@ private:
     LlmClient llm_;
     editor::EditorDocument editor_;
     std::vector<ChatGroup> groups_;
-    std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, status_;
+    std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, pendingOpenPath_, status_;
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
@@ -58,6 +58,7 @@ private:
     CommandClassification pendingCommandClassification_;
     std::vector<std::string> attachedFiles_, fileList_;
     bool fileListTruncated_ = false;
+    bool pendingOpenTextOverride_ = false, pendingClose_ = false;
     int instanceLockFd_ = -1;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false;
