@@ -22,12 +22,12 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 
 ## 2. Verified repository state
 
-- Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`.
-- All implementation and documentation changes in this batch were committed directly to `main`.
-- Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
-- No local checkout/build environment was available. The newly added migration, run persistence and UI integration tests have not been executed; do not claim compilation or tests passed.
+- Repository: `https://github.com/siavashdalir/syncflow`
+- Branch: `main`
+- Latest inspected head: `7712c5ab9f2e17de2170a016829fc0cc4119e776`.
+- The schema-v5 project registry, legacy-data adoption and cross-project persistence isolation passed GitHub Actions run #? / ID `53170111663` for commit `a173372c585d175daee7077cef6f5d5043bee655`. The run's Configure, Build and Test steps all completed successfully.
+- The subsequent native recent-project switching, draft-save guard and documentation updates are being validated by GitHub Actions run ID `53170548155`; it was in progress at this handoff update.
+- No local build was run. Runtime interaction under X11, actual project switching with multiple directories, Incus cancellation, workspace relinking and the opened-directory relocation race remain unverified.
 
 ## 3. Work implemented in this batch
 
@@ -325,7 +325,7 @@ Limitations:
 
 
 
-### 3.12 Project-scoped persistence and legacy migration — implemented, validation pending
+### 3.12 Project-scoped persistence and legacy migration — implemented, CI-validated
 
 Changes:
 - Schema v5 in `src/core/chat_store.cpp`
@@ -352,226 +352,58 @@ Limitations:
 - CI build succeeded but the first v5 test run failed because an older test fixture supplied a project ID that did not match its active project. The fixture and expected persisted ID were corrected; rerun is pending.
 
 
+### 3.13 Native recent-project switching and draft-safe navigation — implemented, CI pending
+
+Changes:
+- `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Added `listProjects()`, returning registered project display names and canonical roots ordered by most recent use.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part02.inc`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
+  - The global bar now identifies the active project and clicking the project label cycles through registered roots.
+  - Project switching refuses to proceed while a model request, command approval or file proposal is active.
+  - A dirty editor prompts Save/Discard/Cancel before switching.
+  - The current chat draft is saved before switching; a failed draft persistence operation now blocks chat navigation, group/chat creation and project switching instead of silently dropping the draft.
+  - Project switching restores the previous root/project context if the new project cannot be registered or loaded, and resets the editor and composer only after the new project loads.
+  - The cycle selects the least-recently-used other project so repeated clicks visit all registered projects rather than oscillating between the two most recently used roots.
+- `tests/test_core.cpp`
+  - Added coverage for project listing, recency ordering and stable identity when returning to a previously opened root.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- This is a compact cycle-through-recent-roots control, not yet a visible dropdown/list or native directory picker.
+- New roots are still opened through `SYNCFLOW_WORKSPACE`; explicit project open/reopen UI, trust state, project overview and workspace relinking remain outstanding.
+- UI interaction and the current code head are awaiting the latest CI run; no local build was run.
+
+
 ## 4. Commits created in this batch
 
-All commits are on `main`:
-
-| Commit | Change |
-|---|---|
-| `2d91d81c11d690064d1d5dc36dfa8811bc2f3888` | Add explicit command approval event contract |
-| `9f89a32e8d8bb04f8b20616dbaada02bc2c9dc97` | Gate agent command execution on explicit user approval |
-| `e8b887d206726af5ac110649370d141dba1d9e55` | Add native command approval state to workspace |
-| `1902cb24712623368c685d95bd1f42548a287d04` | Connect command approval events to native UI actions |
-| `fc25db2cd5d131af97ae3cf54cb97d5496a8bf84` | Wire status-bar command approval controls |
-| `948bf897669abce794137750d10d399b0401fd00` | Display explicit command approval and denial controls |
-| `1347fbc418a3ae387f3e3c3962f6946dc9a77ada` | Document per-invocation command authorization |
-| `3e96f5e2de0433f811ead289b546ba4dd990b803` | Document command authorization architecture |
-| `fc6d36a5c7d21ef7def7a8d9ee6ffd8de5598d90` | Document command authorization in README |
-| `5d335dfb165e9e062c02642b3ebdc295173b61be` | Anchor project file service to an open root directory |
-| `78136bb903b2dcebdca6ba0f4262f56c9684f11c` | Use descriptor-anchored race-resistant project file operations |
-| `e93f1fc4958d22264aefaa194d6fd7ce426f32db` | Test parent symlink escape resistance in project file I/O |
-| `9d4d91dc8d8d74d388916717f3af0df532a7c451` | Fix secure-open descriptor scope for Linux fallback builds |
-| `282b98deed4cec903c454124b27b9dcd180dc542` | Document descriptor-anchored file access security |
-| `320957f3ee9a068052b1ea8060c2f13294f14b0e` | Document descriptor-anchored file access architecture |
-| `65a9bfe9aa71c3bc05cef176474a21dbecac4ec1` | Document descriptor-anchored file access in README |
-| `856ca26246d782ebd69b3c35a6b845d5800d7e7c` | Retain exact command argv for approval review |
-| `0d3162ca840caf091c7f61b942876ea2a53b6100` | Preserve command details in approval review state |
-| `bd3107799be410c1cd425abf97275183d751569e` | Show command and sandbox context before approval |
-| `6146f347ffdba779b78161b2f68cff690b10ad44` | Render command approval details in all chat layouts |
-| `6f674f1129f8803a09df443452e01338806ed07b` | Correct atomic-write implementation details in security notes |
-| `6100a7034eecc1d83426082783be10d6ac9b4540` | Mark latest security batch validation as pending |
-| `a8f822e2889636a052d2fc28547fcda1eeb9e2ab` | Add ordered schema migration for durable agent run records |
-| `c0bd617563ea1d4b6737b6f4173f746700c52948` | Test fresh and upgraded SyncFlow database migrations |
-| `9aa23e2e73815e28947925e9d9a2f0f861ab9d0e` | Fix migration test SQLite handle declaration |
-| `a8fc59647e38a85290d1c993c5e13b24a6c3b60d` | Document durable run and approval schema |
-| `3ed07d424fcc8dac975b75cfe6e32c550b1ae9d6` | Document durable approval audit schema status |
-| `3ef0346592480831a1c67fd86964530d98acba7a` | Update SyncFlow persistence schema status |
-| `ae773b4e2594b4370124c73a21e862f91401c0ad` | Close failed database opens and release migration version query |
-| `6f93b944bcb6acdada07b7ad5edc214598929049` | Cover rollback of failed database migrations |
-| `1a7166e2f16714ac29ce9d6b885b9e6275439043` | Add durable agent run and command approval record types |
-| `2faca7656b299d27772c990c1c09c950448c5df7` | Expose durable run and command approval storage APIs |
-| `61572ae1ce9e88d7ff4219e4f702052ff5f94153` | Implement durable agent run and command approval persistence |
-| `b2f9e43975d23c5601e1c8dfae335d2ab9319f4f` | Add agent run recovery lookup API |
-| `0c92f76bcd968b9f91cb9297c9b0ad16cb2f6ff0` | Implement persisted agent run recovery lookup |
-| `895dbd345e89bc0bdbe84017a1a45545d63b75ce` | Test persisted agent run recovery lookup |
-| `72d8cbf57c58c04793836d23ec7cc29b61cc952b` | Enforce monotonic run events and terminal run transitions |
-| `372bdc71c59aef91fea943a09cfbb2ef80173a65` | Finalize run sequence query before appending event |
-| `b0a77cac6bf9a06a7845cd77bc850b07d7d2fb96` | Test ordered run event append and terminal lifecycle |
-| `8385a089a166d328663585d8200a3bfc83cfa100` | Allow durable approval persistence before releasing command worker |
-| `e200d24c7aab77ae7b2e46a13ae81c553eb08e71` | Persist command decision before waking the model worker |
-| `1e1e002a92c21c60e7da0507c4f5479535489f23` | Add active run and approval tracking to workspace |
-| `5b7680309e97eb223609a95c4a537d455e63f178` | Add safe JSON serialization for persisted command arguments |
-| `2c46167ff11d2c6543c9bb71e9576d3c1c0d9cde` | Persist agent run timeline and gate commands on durable approval |
-| `0725f6530610d25c91d615ae7ffff49c64c51b21` | Close pending approval records when runs are cancelled |
-| `981e8c2520667cbe00bbfcd963aa4c93489b00e9` | Document runtime persistence of agent runs and command approvals |
-| `670ec30ecf905974c96c81a10a50744dc23a36b7` | Document fail-closed durable command approval integration |
-| `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f` | Update README with active run and approval persistence |
-| `bf7ff4245e6fe1535b04c452b784cbea4fd9dd0b` | Remove unsafe post-fork allocation and close inherited host descriptors |
-| `126580daf19bc6ff53161d886da413a9e114bff2` | Fail closed when sandbox process setup limits cannot be applied |
-| `535d8d93ea2a1d7ce333d019daa394668272d60a` | Pass an explicit environment to sandbox process launch |
-| `33cf7d3991bebe33ca252969dc0787a649e2896e` | Sanitize sandbox host and guest environments to prevent credential leakage |
-| `4eabb89cb2148d62dbd15904e59de4313b79af00` | Use portable close-on-exec pipe setup for sandbox launch |
-| `5b77c88dcc5c55a23c1a23113c5e9a49ef3f1beb` | Correct backslash validation character literal |
-| `34b19de3d51a413647e0b474640f6fbe9f9bceeb` | Test sandbox launcher environment and guest environment isolation |
-| `6ec42d7f47399878d2563d20c650985e391be306` | Document safer sandbox process launch and environment boundary |
-| `c71dff0604bb531132a41859d0dd6133ed28b4bf` | Document sandbox process and environment isolation hardening |
-| `f6f81b886704bd07a2e08a08483d1dcc2fa6121b` | Document sandbox environment and descriptor isolation |
-| `6af69441e55033083689f8b6e9f605834e55e01f` | Harden descriptor cleanup fallback for unlimited file descriptor limits |
-| `701e164822bba665c3a2137b48b0f120bb2f93ff` | Record verified CI baseline and pending sandbox hardening validation |
-| `4a38efc1c3ba4ae5420450b499ab08a2fc0cd58e` | Clarify FileService directory-rename race and security section numbering |
-| `52bf64a43aef2fba6b77cbc5edfb520d7e7f8aa9` | Record remaining FileService directory-rename race limitation |
-| `6718d9863515b2e5a15117ddfa6864483ecc2ec2` | Stress FileService against concurrent parent symlink substitution |
-| `f06d086feb0bb24fa286828ff650caa7bd12b0cd` | Add command risk classification contract |
-| `e063a5f4ad3267695fe4774aea28303a5f8d5155` | Implement command risk and capability classification |
-| `9339a145c01b32c133d7fbff0c8285edf8ff924a` | Build the command policy classifier |
-| `619936fce0537eb85f1984e625d864dafe288bbe` | Attach command classification to approval events |
-| `3d1851a2abdada255c0111ace611228b4656eb35` | Classify command risk before requesting user approval |
-| `43a6a13903031dc84d85a1a89b930cbc939564aa` | Add command risk metadata to persisted approval records |
-| `84408588e79fb2e1cf52db9e7f74b6568b5028de` | Add schema v3 for persisted command risk classifications |
-| `436fcd2734673080d114bf933270379a3b0941a2` | Persist and load command approval risk metadata |
-| `6c6b524579b3c9feae0d55429066844a5efc7707` | Track command risk classification in approval review state |
-| `df795f0e1d6a61e512f2be9b0559c2dbde6978b2` | Persist command classification and retain it for approval review |
-| `16f55a88bd96a1014fc57ff0a68b3c4ac1c16ea8` | Show command risk and capability reasons in approval overlay |
-| `b4195faa12870f39acb7493d09c0a4f77aa097e7` | Test schema v3 and command risk classification metadata |
-| `dff7330e94b71f2fa441999819c5b0ef563950b7` | Clarify ordered schema migration progression |
-| `0f308afec2733d10b0e8f0706743b32c9cfd8f0a` | Document command risk classification and schema v3 |
-| `d1d00f7ad3dba0829b5dcf40447364586d213111` | Document command risk classification and schema v3 |
-| `1f6161ab81f53fb3f25d12e435e12670a0d666e3` | Update README with command risk review |
-| `653f5bc2e74f1528cb060397d62386732f3ba8cf` | Expect schema v3 after upgrading a v1 database |
-| `18dfc2d85be4d45c8f369891dfb0a666be250f35` | Classify interpreter execution as high risk even with network disabled |
-| `cc222d8693b00548db2edc35ced6455a82e660bc` | Test elevated risk for interpreter execution |
-| `4bfd735390e828e30c977c23f97ac11184ab81c4` | Clear command risk review state after cancellation |
-| `e9f1da62b3ffafe4bfa18bf47898d7b77345f7ba` | Add command execution result event payload |
-| `e5b65fac2d055679e223eb6df4e5010e89846e03` | Add persisted command execution result fields |
-| `8a4b5d82c3f6a4246412e2569a08f9e2211744d2` | Add schema v4 for command execution outcomes and captured output |
-| `571222be0ff979cb87dbd8ac791691ad22225c3c` | Expose durable command execution result persistence |
-| `7e2c0eb64972188f2eaaabe5f89e4f214732686a` | Persist command execution status, exit code and bounded output |
-| `077ae1f7b5ad6e628082f73be7e010d2279fa8e4` | Emit durable command execution result events after sandbox completion |
-| `8ee9dee9fe7ffeadbcbbf927fd8b05d0e2d846de` | Track the executing approval until its command result is persisted |
-| `6ba5d7329aac7a96f263d039608310a04930bf4b` | Persist command execution results into the durable approval record |
-| `f91841c05755034f6340cda6133ed858f3e66a49` | Test schema v4 command execution result persistence |
-| `7216d91697ad4ee00a765ef9500e64c62bb2732f` | Document schema v4 command execution result persistence |
-| `7b9da0fb4df1d28bc16f35ac586253666337ac41` | Document schema v4 command outcome audit data |
-| `d5a24fc3cc6ff3eaf8ddd98b5e4421b8b64a9660` | Update README with command execution audit persistence |
-| `c2ed873b4fd589ed557130a8e79d59e618b21600` | Clear stale active command approval references safely |
-| `4862713893213f20ed5d8cf6b499acec23c39ac5` | Expect schema v4 for legacy v1 and v2 upgrades |
-| `d8748a63f9d34b8f0ffac99849aa173d1fa27d5d` | Expect schema v4 after v2 upgrade |
-| `21997338ae52fba19fe5c8ca3ab6bc714a450c1c` | Use a v2-shaped approval table in migration test |
-| `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6` | Test timed-out command execution result persistence |
-| `fc23f38e89ff317c152518c4c6216d8c1d7bbd89` | Add cooperative cancellation to sandbox process API |
-| `6b56f2ff8367360c98eeb24e1d59dfd5e3d6044b` | Expose optional process cancellation and align captured output bound |
-| `3451a10904bcc27d54d447f17bd0c624eebb402f` | Terminate sandbox process groups cooperatively on cancellation |
-| `3cc1c59915f41842c6cab8d88ab33868615530d3` | Include command cancellation in result events |
-| `ece54e912149dd7bfa47540295c1a040bc8d3caf` | Persist cancellation state for approved command executions |
-| `594560217f9fb9c856dd2563575ab9be40380883` | Persist cancelled command executions as a distinct terminal result |
-| `4776c5f88af91637586b26c62931f2691c8ef6df` | Pass model cancellation into sandbox and emit cancelled command result |
-| `99a48f20d47bea5029fc47bca774b2c68f832122` | Persist sandbox cancellation outcome in the approval record |
-| `5f7877dcaddb90abc271d4f3eea8b72a063a0a52` | Test cancelled command execution result persistence |
-| `1760aeaa58d2474243204a2229c1b18f994369f1` | Add native Cancel control for active model and sandbox work |
-| `e587b232cd25bdacc03fd989bcbd005c8bc98a6f` | Wire status bar Cancel to LLM and sandbox cancellation |
-| `046451899ad5503a08364d7f8b9f95026d074062` | Remove inert working status button |
-| `108bd197d8a466a0cd168fc5951f2bf3ad756f4b` | Test process-group cancellation of active sandbox commands |
-| `480423218b4a4fc39e39fc46821fca019a9c6d0e` | Fix sandbox cancellation test script line endings |
-| `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7` | Report sandbox cancellation in captured command result |
-| `9adabdf95d76b2fe5781ea6829cfa1b07f7dada5` | Document user-facing process-group cancellation |
-| `dcd1a3f1c5cc880ee9eb673adf179ce279f7318a` | Document sandbox cancellation behavior and limitations |
-| `2e00958d35ed37ff21374ab575282fae3008b3d4` | Document active model and sandbox cancellation |
-| `f6f7c5608bdd8b67e26d15d54592bc439f9d3960` | Add startup recovery summary record |
-| `7e7e1e853fde64a4fed8c0b4ff780cdd88a65529` | Expose recovery of interrupted runs and command approvals |
-| `8139a9bd18f3508fdeabdaab099f5d46903fec30` | Include standard size type for recovery summary |
-| `037a6b9c6cb616fc6d0031519b3d67149fb00fc9` | Recover stale runs and approvals with durable timeline events |
-| `c806ea59fc856f6e14b1075a01c8e7da15621f59` | Run durable recovery for interrupted agent work at startup |
-| `1b3a9599a3524a4b8fd54d538d51526b01c89af9` | Fix recovery test run event initialization |
-| `267d6a54efd8650502c49508f1d6c063d3318c8d` | Track exclusive workspace database instance lock |
-| `a09aafd0d72dd766b3e77dea6ab18be3a69b8a20` | Include advisory file locking for single-instance database ownership |
-| `287a672acca9ba66c09ba78eca269fa6754df454` | Lock the database to one application instance before recovery |
-| `f53d2bde9ed2cd6ea34a94f21cbae508cb3274d0` | Include database instance lock and diagnostic declarations |
-| `2f5ffeb0bea8f3466633b2ab9213080d71dbf70f` | Fix newline escapes in instance lock diagnostics |
-| `e4c5063f91d9a9acf8d5bd3062f5bbb051e9cf8a` | Fail startup when durable run database is unavailable |
-| `723331986c9fafbc2c87f3f9504b4c2b9818e957` | Fix database diagnostic newline escape |
-| `c760ea74b54e1937c87a5f0390af06e1a4620b12` | Document startup recovery and single-instance database ownership |
-| `ae3c685bf27143d823fc0abd182340f63fd39d04` | Document exclusive database lock and interrupted-state recovery |
-| `982e9a89beae114e2fb20735d21c8f7daeafbe06` | Document single-instance lock and interrupted-run recovery |
-| `37bc2946b7d68c49c9252ec9067ed31fad2ade09` | Fail startup when interrupted-run recovery cannot be committed |
-| `5c1959108628066d9b6f54d5c091bd046b1a061d` | Declare the database instance lock descriptor in MainWindow |
-| `ae80747d9ff93d50fcd68a6e5ac08e20fed06c8c` | Fix embedded-NUL path validation character literal |
-| `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2` | Keep regression assertions enabled in Release test builds |
-| `2120a9cadba1c46c07ce4dd64fd59d88aaa5bf5e` | Record successful CI validation of startup recovery and Release test assertions |
-| `d72a6378a7bda58d31dc2cab5765e2fff8524172` | Add bounded project file listing controls |
-| `406a272b2f98013b13b148b2567b64d7189842a2` | Fix line break in bounded file listing declaration |
-| `1fba79039f0e9af3e6bd6e0f55069b95804560c0` | Bound project discovery and honor root ignore rules |
-| `3b14e3f69229a1347cd6fd58a25dbb633c995938` | Correct default ignore patterns and hard-exclude repository metadata |
-| `02dfc6f3cbce52e23e05e6865fd08e4a0730ca75` | Track bounded file listing state in the workspace UI |
-| `288f390204f9c6791b4300b0353667cd573f6478` | Integrate bounded file listing and truncation feedback in workspace UI |
-| `3326e323fd10fc4bd1d0591a81b151961b402c9a` | Use bounded file refresh after editor saves and file opens |
-| `6ed2d83de3f12120a751663f71b760650a78b864` | Test bounded project discovery and configurable ignore rules |
-| `af35bb91f88b82cd5de3b24fecb54ce1ed30879e` | Fix newline escapes in ignore-rule test fixtures |
-| `13cc514ed3b039e10fd24f4cbe79a9a835b5acef` | Prune ignored directories without possible negated descendants |
-| `752e853a2a2aa4fbd9a52fe090e9bd67d4492ed9` | Align ignore matching with root-relative Git ignore slash semantics |
-| `e2ce6888bd80c3f01041ac5676f8303bd5781503` | Document bounded file discovery and project ignore rules |
-| `b64166f509e816390d187ca8ca4dbe36a0a7ceb7` | Document bounded file discovery and ignore rules |
-| `27ee64e6b813e525204ff30be7f8968273814009` | Document bounded but path-based file discovery limitation |
-| `be96ee124eaf00e11bfbcfb56872de5c1b987aa1` | Add explicit bounded text/binary file read options |
-| `4a71cb2644d4f4e68e772dd1e8c63aad4653711f` | Fix line break in bounded read options declaration |
-| `bc75a8b614ccc71d8a805eef37d939698cb1965a` | Bound project file reads and reject binary content by default |
-| `2d9e11b37f9fff7e51ac8517ad94f0116f78d7eb` | Include fixed-width size type for bounded reads |
-| `b917cc0e78c90a3d3f3141418e2aa1920576a65d` | Test file size limits and explicit binary read override |
-| `99be13171901f3899cafcf5fd6ad079c2ac2b125` | Use actual NUL bytes in binary read regression test |
-| `f249ee1a1a1c95354ee8b0098cf078c646eb7357` | Add explicit text override state to native file open workflow |
-| `c126c5b7315527a94afceeabefb33da388039e8d` | Declare explicit text override for file opening |
-| `eae864b98faa27c5a422f84a9806d36a2ca7ce39` | Offer a bounded explicit text override for binary and large files |
-| `98b125753e10f4dbc2dcf494570ba2f316d13219` | Show explicit Open as text action for blocked files |
-| `a40099f760296ef699d8e915fd5a585a954dfda2` | Wire Open as text status action to bounded file override |
-| `5f3b35b0a69a0c8e2abbded466550caef7286733` | Handle full-width Open as text status button hit area |
-| `e7230dbb304e3f29f8487ef06618d8454ac2f353` | Document bounded text reads and explicit binary override |
-| `95b5db61bf950ff3fa2d2cdca17d280da8cfc9ec` | Document bounded reads and explicit text override |
-| `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` | Document file read size and binary content policy |
-| `ccf1f81051accf10d908471ba0a7511c509dbc07` | Declare file listing truncation state used by the workspace UI |
-| `a61a4520bdd4748dfdb17abb0d1711e1cf0c0c4c` | Add revision-based dirty tracking to the editor document |
-| `017f94d60fef6a4aec262899d61c02d00d51f3d3` | Track editor revision identity across edits, undo and redo |
-| `66f6b941207eb6243ce75612c6c0e70ed858b3ea` | Test editor dirty state across save, undo and divergent edits |
-| `45cb703c39b0e3b8894008e9233157152b8a9fac` | Add unsaved-editor navigation and close prompt state |
-| `cfde6264060f60c7b5e1884d44d036be829a4421` | Guard file navigation against unsaved editor changes |
-| `070e17ef20019965dbc5d7ce1a470ff3936ded5e` | Render Save Discard Cancel controls for unsaved editor changes |
-| `138f62c747f6f65cf9c09fcf1c73e21da8c9a864` | Wire Save Discard Cancel actions for dirty editor navigation |
-| `028338cacee516f6f7798e57f43a3f5fe8fc8291` | Protect window close against unsaved editor changes |
-| `e9565970f479374717bcd5b80b053f432733768a` | Record successful bounded file discovery and read CI validation |
-| `903c8912ae8e12c11e2affa60879a568c9a76ec6` | Document editor dirty revision tracking and navigation guard |
-| `3b4b93a597601b2246ffae03242a485dea488c79` | Document unsaved editor data-loss protection |
-| `6f746fb2a24ada1276b0d02541f21114f60cc273` | Add project registry and active project API to ChatStore |
-| `4cf11ddaa8cd4738d8c20c5d4de4f6b269d38e13` | Migrate chats and runs to project-scoped persistence schema v5 |
-| `73c067af47dc89488a65595ca8599373b0088265` | Register stable project identities and migrate legacy workspace data |
-| `a39ccbac488c08ab7b947d956d5cd03755b9f3a3` | Scope chat groups and chats to the active project |
-| `d2ea355e3535edbec949e7b89645c46d35d19f3c` | Enforce active project ownership for drafts and messages |
-| `596f88e879042da6b5dc9fb0c0c919aedf07110d` | Enforce project ownership for agent runs and run timelines |
-| `1e6602aa616869fa05ddf2aee5ecfc40e5fd98d2` | Enforce project ownership for command approvals and execution results |
-| `0234b2bf92988dbf0c7c05ab1eeccaae47385964` | Register the canonical project before loading scoped data and recovery |
-| `6cd2501a9fe3d83f2c7d4b2251b3a42f0bede218` | Test schema v5 project registry migration from legacy versions |
-| `bb38c79000e2b8508a31b7db1ae8d8e985d13523` | Reset active project context when closing ChatStore |
-| `e16dd848d71c5a0f351016f8f14fe6a409e73aab` | Test project isolation and migration of legacy chat data |
-| `bda0affd2db97800fa79ca77e4ae9ca4010fbb22` | Expect schema v5 after all legacy database migrations |
-| `d024b27470a443fb485b2b4d34d043364032dee5` | Document project-scoped chat and run persistence |
-| `40e0b56e632f9511e74e1e92ccd598102f8494c2` | Document schema v5 project registry and data scoping |
-| `b55e288fa27cb6de8470fa4d6265f29d2c0cb272` | Document project-scoped persistence and isolation checks |
-| `feb0a5cc467d2e4bd0f5105a79c7616a5acf3aa2` | Document architecture notes for project-scoped persistence |
-| `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` | Use the active default project in legacy run persistence test |
-| `ce8403ee05ff25e217c287e35ab872d61a1438f5` | Assert persisted run project identity matches active default project |
-| `5bee132687ffdbaf571a0e02c89f8ad59954f984` | Update handout after project-scoped persistence implementation |
-| `677611d86223db4c2327bfc396c0c2665681279d` | Correct exact project milestone commit references in handout |
-| `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b` | Record successful schema v5 and project isolation CI validation |
-| `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
+Verified project persistence and recent-project switching commits:
+- `a173372c585d175daee7077cef6f5d5043bee655` — project persistence head with passing Configure, Build and Test.
+- `52d3448f0f30d6e2cabd464bff7ec1460abee53e` — expose recent registered project roots.
+- `a8d2a30a18e1457e25653b399606812a8c853f05` — implement project registry listing.
+- `63276e0aac22cb8ff09ecfe3c60c792392ff76b2` — add project switching declarations.
+- `d1ac18a643c98441c3ff83351ed702776e94aee1` — implement guarded project switching.
+- `f297c461587245bdafc4dd8d331e90921c64a459` — expose project switch affordance.
+- `c942e7cc95c592074ecea35b2d375c3deaf69d3f` — wire project label click.
+- `7c0b3feb32572e46cbd5ec2077eeab2aa06438fe` — connect Save/Discard/Cancel to project switching.
+- `20100fee427882271b6f33abe834ceac1cc0c24a` — test recent project listing and ordering.
+- `e9c2e5e74d84ce2b7bcb8e588c1226cde2ed3c51` — update README storage and project switching notes.
+- `8d5582632cd719c78cb4292a6c68792fad46d2a6` — update architecture notes.
+- `9a40bbb4e05ef32218805a49bd8a1186cdbc6124` — document project switching safety.
+- `d0debcd00395d6291d2299e3a8fa93cc38a50574` — render project-switch dirty-state actions.
+- `d9d0c80f5226d21302c8a386eb8a813667dde2ec` — preserve prior project state on load failure.
+- `16afbab9927c9dc4a1d2a5fdc711482aed8dcd1c` — normalize architecture paragraph breaks.
+- `2310a14788cadb03a003dee89f4f83bb3a979f9d` — make draft persistence report failures.
+- `fb990b3409cb92cada66b44322640484b3da209b` — block navigation when draft persistence fails.
+- `7712c5ab9f2e17de2170a016829fc0cc4119e776` — correct recent-project cycling to visit all roots.
 
 ## 5. Validation state
 
-**Current batch: schema v5 project-scoped persistence CI-validated.**
+**Project persistence is CI-validated; the recent-project UI batch is pending validation.**
 
-- GitHub Actions run #239 / ID `53169753525` configured and built successfully, but CTest failed at a legacy fixture that supplied `projectId="project-1"` while the active project was `default`.
-- The fixture and persisted-ID expectation were corrected in commits `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` and `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
-- GitHub Actions run #241 / ID `53169954485` passed Configure, Build and Test for `ce8403ee05ff25e217c287e35ab872d61a1438f5`. This validates schema v5 migration, project registration, legacy-data adoption, cross-project chat/run/approval isolation, and all previous tests.
-- README and handout documentation updates followed; the current handout/README head is `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`.
+- GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
+- GitHub Actions run ID `53170548155` was in progress for `7712c5ab9f2e17de2170a016829fc0cc4119e776` when this handout was updated. It includes the recent-project registry API, UI switch path, dirty-editor prompt, draft-save failure guards and new recency-order tests.
 - No local build/test was run.
-
-Continue with the native project picker/recent-project workflow, project relinking, project-scoped app/editor state, project summaries/context, and the remaining roadmap. Preserve the active-project ownership checks and extend tests to every project-bound record before broadening project switching.
+- Do not mark 3.13 validated until the run completes successfully and its Configure, Build and Test steps are all green.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -618,7 +450,7 @@ Continue with the native project picker/recent-project workflow, project relinki
 
 ### Phase 1 — main UI and project experience
 
-1. Project picker, recent projects, open/reopen, trust state and overview.
+1. Recent-project cycling is implemented; finish a visible project picker, native folder open/reopen, trust state and project overview.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
@@ -688,7 +520,7 @@ Continue with the native project picker/recent-project workflow, project relinki
 - BUG-013: message content is truncated without expansion.
 - BUG-014: no streaming assistant response.
 - BUG-015: editor clipboard shortcuts are missing.
-- BUG-016: no project-folder picker or project switcher.
+- BUG-016: recent-project cycling is implemented; no visible project list/dropdown, native folder picker, trust state or workspace relinking yet.
 - BUG-017: workspace layout and key preferences are not persisted.
 - BUG-018: chat/group lifecycle operations are incomplete.
 - BUG-019: failed LLM worker startup can leave a saved user message without retry state.
@@ -700,10 +532,10 @@ Continue with the native project picker/recent-project workflow, project relinki
 
 1. Inspect live `main`, latest commits, changed source, docs, tests and CI before editing.
 2. Treat the full CMake build and CTest suite as consolidated validation; run focused checks when practical, but do not block safe implementation on unavailable CI.
-3. Add a complete historical-v1 database fixture and continue migration rollback/recovery coverage.
-4. Add durable run/event/approval persistence APIs and wire them into the command approval lifecycle, with dedicated automated allow/deny/stale-ID/cancellation tests.
-5. Add race-stress tests for FileService and complete command risk policy.
-6. Continue Phase 0: migrations, project-scoped persistence, editor dirty/recovery state, proposal queue, safe process launch and bounded discovery.
+3. Finish the visible project picker, native directory selection and workspace relinking; keep project switching guarded by draft and editor state.
+4. Add a complete historical-v1 database fixture and continue migration rollback/recovery coverage.
+5. Complete the durable multi-proposal review queue and risk-based approval policy.
+6. Add race-stress tests for FileService and process launch/cancellation; validate Incus cancellation and artifact persistence.
 7. Continue Phases 1–6 in dependency order; prioritize architecture, security and data integrity over visual polish.
 8. Update README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` in place.
 9. At every substantial milestone, update this handout under the exact same filename, remove completed roadmap items, record commits and validation evidence, and add a new subsequent-chat automation prompt.
@@ -739,7 +571,7 @@ Continue implementing the SyncFlow roadmap using this handout and the live GitHu
 
 Repository: `https://github.com/siavashdalir/syncflow`  
 Branch: `main`  
-Last recorded head: `6f93b944bcb6acdada07b7ad5edc214598929049`
+Last recorded head: `7712c5ab9f2e17de2170a016829fc0cc4119e776`
 
 **Execution directive from the user:**
 
