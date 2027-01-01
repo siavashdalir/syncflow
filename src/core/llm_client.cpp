@@ -93,7 +93,7 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
      json_object_object_add(result,"ok",json_object_new_boolean(false));
      addStr(result,"error",cancel_?"Command approval cancelled with the model request.":"Command denied: explicit user approval was not granted.");
     }else{
-     SandboxResult r=(sandbox_&&files_)?sandbox_->run(files_->workspaceRoot().string(),program,argv):SandboxResult{};
+     SandboxResult r=(sandbox_&&files_)?sandbox_->run(files_->workspaceRoot().string(),program,argv,120000,64*1024,&cancel_):SandboxResult{};
      if(!sandbox_||!files_)r.standardError="Sandbox or project service is unavailable.";
      LlmEvent commandResult;
      commandResult.type=LlmEventType::CommandResult;
@@ -102,6 +102,7 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
      commandResult.arguments=argv;
      commandResult.exitCode=r.exitCode;
      commandResult.timedOut=r.timedOut;
+     commandResult.cancelled=r.cancelled;
      commandResult.standardOutput=r.standardOutput;
      commandResult.standardError=r.standardError;
      post(std::move(commandResult));
