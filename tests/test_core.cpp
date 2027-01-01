@@ -292,7 +292,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 6);
+    assert(sqlite3_column_int(schemaVersion, 0) == 7);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -591,6 +591,18 @@ int main() {
     alphaApproval.commandId = 0;
     alphaApproval.program = "make";
     assert(projectStore.createCommandApproval(alphaApproval, &error));
+    WriteProposalRecord alphaProposal;
+    alphaProposal.id = "proposal-alpha";
+    alphaProposal.runId = "run-alpha";
+    alphaProposal.chatId = "legacy-chat";
+    alphaProposal.filePath = "src/main.cpp";
+    alphaProposal.proposedContent = "int main(){return 1;}\\n";
+    alphaProposal.baseContent = "int main(){return 0;}\\n";
+    alphaProposal.baseExisted = true;
+    alphaProposal.reason = "Fix return value";
+    assert(projectStore.createWriteProposal(alphaProposal, &error));
+    auto alphaProposals = projectStore.loadPendingWriteProposals(&error);
+    assert(alphaProposals.size() == 1 && alphaProposals[0].id == "proposal-alpha");
 
     assert(projectStore.ensureProject("/workspace/project-beta", &betaProject, &error));
     assert(betaProject != alphaProject);
@@ -605,6 +617,8 @@ int main() {
     assert(!projectStore.loadRun("run-alpha", &error));
     assert(projectStore.loadRunEvents("run-alpha", &error).empty());
     assert(projectStore.loadCommandApprovals("run-alpha", &error).empty());
+    assert(projectStore.loadPendingWriteProposals(&error).empty());
+    assert(!projectStore.resolveWriteProposal("proposal-alpha", "approved", &error));
     assert(!projectStore.resolveCommandApproval("approval-alpha", "allowed", 300, &error));
     assert(!projectStore.saveDraft("legacy-chat", "cross-project", {}, &error));
     ChatMessage crossProjectMessage;
@@ -627,6 +641,18 @@ int main() {
     betaRun.modelAlias = "hydrogen";
     assert(projectStore.createRun(betaRun, &error));
     assert(projectStore.loadRun("run-beta", &error));
+    WriteProposalRecord betaProposal;
+    betaProposal.id = "proposal-beta";
+    betaProposal.runId = "run-beta";
+    betaProposal.chatId = "beta-chat";
+    betaProposal.filePath = "notes.txt";
+    betaProposal.proposedContent = "new";
+    betaProposal.baseContent = "";
+    betaProposal.baseExisted = false;
+    assert(projectStore.createWriteProposal(betaProposal, &error));
+    assert(projectStore.loadPendingWriteProposals(&error).size() == 1);
+    assert(projectStore.resolveWriteProposal("proposal-beta", "rejected", &error));
+    assert(projectStore.loadPendingWriteProposals(&error).empty());
 
     std::string alphaAgain;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaAgain, &error));
@@ -646,6 +672,11 @@ int main() {
     assert(error.find("16 MiB") != std::string::npos);
     assert(projectStore.loadRunEvents("run-alpha", &error).size() == 1);
     assert(projectStore.loadCommandApprovals("run-alpha", &error).size() == 1);
+    alphaProposals = projectStore.loadPendingWriteProposals(&error);
+    assert(alphaProposals.size() == 1 && alphaProposals[0].id == "proposal-alpha");
+    assert(projectStore.resolveWriteProposal("proposal-alpha", "approved", &error));
+    assert(projectStore.resolveWriteProposal("proposal-alpha", "applied", &error));
+    assert(projectStore.loadPendingWriteProposals(&error).empty());
     projectStore.close();
     fs::remove(projectDbPath);
 
@@ -667,7 +698,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 6);
+    assert(sqlite3_column_int(schemaVersion, 0) == 7);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -693,7 +724,7 @@ int main() {
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 6);
+    assert(sqlite3_column_int(schemaVersion, 0) == 7);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* riskColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -726,7 +757,7 @@ int main() {
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 6);
+    assert(sqlite3_column_int(schemaVersion, 0) == 7);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* executionColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -749,6 +780,13 @@ int main() {
     assert(sqlite3_step(recoveryTable) == SQLITE_ROW);
     assert(sqlite3_column_int(recoveryTable, 0) == 1);
     sqlite3_finalize(recoveryTable);
+    sqlite3_stmt* proposalTable = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='write_proposals'",
+        -1, &proposalTable, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(proposalTable) == SQLITE_ROW);
+    assert(sqlite3_column_int(proposalTable, 0) == 1);
+    sqlite3_finalize(proposalTable);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v3Path);
