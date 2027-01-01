@@ -1,5 +1,6 @@
 #include "syncflow/core/chat_store.hpp"
 #include "syncflow/core/file_service.hpp"
+#include "syncflow/core/sandbox.hpp"
 #include "syncflow/editor/editor_document.hpp"
 #include "syncflow/editor/scanner.hpp"
 
@@ -65,6 +66,11 @@ int main() {
     fs::create_directories(temp);
     { std::ofstream f(temp / "a.txt"); f << "safe"; }
     { std::ofstream f(outside); f << "outside"; }
+
+    SandboxRunner sandbox;
+    const auto rejectedPath = sandbox.run(temp.string(), "/usr/bin/echo", {"must-not-run"});
+    assert(rejectedPath.exitCode == -1);
+    assert(rejectedPath.standardError.find("not a path") != std::string::npos);
 
     FileService files(temp);
     std::string error;
