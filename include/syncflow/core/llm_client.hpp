@@ -10,11 +10,15 @@
 namespace syncflow {
 class FileService;
 class SandboxRunner;
-enum class LlmEventType { Status, Response, Error, WriteProposal };
+enum class LlmEventType { Progress, Response, Error, WriteProposal };
 struct LlmEvent {
-    LlmEventType type = LlmEventType::Status;
+    LlmEventType type = LlmEventType::Progress;
     std::string text, path, content, oldContent, reason;
     std::vector<std::string> toolCalls, changedFiles;
+
+    LlmEvent() = default;
+    LlmEvent(LlmEventType eventType, std::string message)
+        : type(eventType), text(std::move(message)) {}
 };
 class LlmClient {
 public:

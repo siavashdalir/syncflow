@@ -73,7 +73,7 @@
         if (!owner_) return;
         if (topPane_.outer.contains(x,y) && moduleTop_=="fileSelector") fileScroll_ = std::max(0, fileScroll_ - delta);
         else if (middlePane_.outer.contains(x,y) && moduleMiddle_=="chatHistory") historyScroll_ = std::max(0, historyScroll_ - delta);
-        else if (leftPane_.body.contains(x,y)) editorScrollLine_ = std::max(0, editorScrollLine_ - delta);
+        else if (leftPane_.body.contains(x,y)) owner_->editorScrollLine_ = std::max(0, owner_->editorScrollLine_ - delta);
         owner_->canvas_->invalidate_all();
     }
 

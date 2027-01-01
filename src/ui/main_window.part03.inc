@@ -30,13 +30,13 @@
         const auto& t=theme::active_tokens();
         drawRaw(c,r.x+8,r.y+17,"Scope: "+std::string(owner_->mapperMode_==0?"Frontend":owner_->mapperMode_==1?"Backend":"Full stack")+"  [click to change]",10.5,t.accent);
         int y=r.y+39;int count=0;
-        for(const auto&s:owner_->editor_.scanMap().symbols){if(count++>30||y+21>r.y+r.h)break;c.fill_stroke_rounded_rect(r.x+8,y,r.w-16,19,4,t.surface_elevated,t.border_subtle,1);c.set_color(t.text_primary);c.show_text_raw(r.x+14,y+14,s.kind+"  "+s.name,10.5);y+=23;}
+        for(const auto&s:owner_->editor_.scanMap().symbols){if(count++>30||y+21>r.y+r.h)break;c.fill_stroke_rounded_rect(r.x+8,y,r.w-16,19,4,t.surface_elevated,t.border_subtle,1);drawRaw(c,r.x+14,y+14,s.kind+"  "+s.name,10.5,t.text_primary);y+=23;}
         if(count==0)drawRaw(c,r.x+8,y+12,"Open a source file to map its symbols.",10,t.text_muted);
     }
 
     void drawModules(fw::Cairo& c,Rect r) {
         const auto& t=theme::active_tokens();int y=r.y+18;
-        for(const auto&m:moduleNames()){c.set_color(t.text_primary);c.show_text_raw(r.x+10,y,m,11);y+=24;}
+        for(const auto&m:moduleNames()){drawRaw(c,r.x+10,y,m,11,t.text_primary);y+=24;}
     }
 
     void drawFloatingChat(fw::Cairo& c,int top,int available) {
