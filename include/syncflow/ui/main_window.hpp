@@ -32,6 +32,7 @@ private:
     void createGroup();
     void createChat(const std::string& groupId);
     void approveWrite(bool approved);
+    void activatePendingWrite();
     void approveCommand(bool approved);
     bool recordRunEvent(const std::string& eventType, const std::string& payload);
     std::string databasePath() const;
@@ -51,6 +52,7 @@ private:
     std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, pendingOpenPath_, pendingProjectPath_, status_;
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
+    std::vector<WriteProposalRecord> pendingWriteQueue_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
     std::string editorBaseContent_, editorRecoveryPath_;
