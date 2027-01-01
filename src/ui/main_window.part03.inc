@@ -121,6 +121,38 @@
         browseScroll_ = std::min(browseScroll_, std::max(0, (int)browseDirectories_.size() - 1));
     }
 
+    void drawDirectoryBrowser(fw::Cairo& c) {
+        if (!directoryBrowserOpen_) return;
+        const auto& t = theme::active_tokens();
+        const int x = 88, y = 38, w = std::min(560, width_ - 36);
+        const int h = std::min(560, height_ - 70);
+        const int rowH = 28, listY = y + 76, footerY = y + h - 46;
+        const int visibleRows = std::max(1, (footerY - listY - 6) / rowH);
+        c.fill_stroke_rounded_rect(x, y, w, h, 8, t.surface_elevated, t.border, 1.3);
+        drawRaw(c, x + 12, y + 20, "Open project folder", 11, t.text_primary, true);
+        drawButton(c, {x + w - 176, y + 7, 76, 24}, "Home");
+        drawButton(c, {x + w - 92, y + 7, 80, 24}, "Up");
+        c.text_ellipsized_raw(x + 12, y + 39, w - 24, 18, browsePath_.string(),
+                              9.0, t.text_secondary);
+        c.fill_rect(x + 7, listY - 4, w - 14, footerY - listY, t.surface_panel);
+        const int count = (int)browseDirectories_.size();
+        for (int row = 0; row < visibleRows && browseScroll_ + row < count; ++row) {
+            const auto& directory = browseDirectories_[(std::size_t)(browseScroll_ + row)];
+            const int ry = listY + row * rowH;
+            c.text_ellipsized_raw(x + 18, ry + 4, w - 36, 18, directory.filename().string(),
+                                  9.5, t.text_primary);
+        }
+        if (count == 0 && browseError_.empty())
+            drawRaw(c, x + 18, listY + 18, "No subfolders", 9.0, t.text_muted);
+        if (!browseError_.empty())
+            c.text_ellipsized_raw(x + 18, footerY - 18, w - 36, 16, browseError_, 8.5, t.status_error);
+        else if (count > visibleRows)
+            drawRaw(c, x + 18, footerY - 18,
+                    "Scroll to view " + std::to_string(count) + " folders", 8.0, t.text_muted);
+        drawButton(c, {x + 10, y + h - 36, (w - 30) / 2, 26}, "Open this folder", true);
+        drawButton(c, {x + 20 + (w - 30) / 2, y + h - 36, (w - 30) / 2, 26}, "Cancel");
+    }
+
     void drawWriteProposalReview(fw::Cairo& c) {
         if (!owner_->hasPendingWrite_ || owner_->pendingWriteQueue_.empty()) return;
         const auto& t = theme::active_tokens();
@@ -181,7 +213,8 @@
             projectPathInput_.draw(currentCr_);
             drawRaw(c, x + 12, footerY + 43, "Enter a directory path and press Enter", 8.5, t.text_muted);
         } else {
-            drawButton(c, {x + 10, footerY, w - 20, 27}, "Open project folder by path…", true);
+            drawButton(c, {x + 10, footerY, (w - 30) / 2, 27}, "Enter path…", true);
+            drawButton(c, {x + 20 + (w - 30) / 2, footerY, (w - 30) / 2, 27}, "Browse folders…");
         }
     }
 
