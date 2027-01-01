@@ -88,6 +88,7 @@ bool MainWindow::initialize() {
     if (!editorRecoveryError.empty()) {
         editorRecoveryNotice = " | Editor recovery lookup failed: " + editorRecoveryError;
     } else if (editorRecovery && editorRecovery->baseExisted) {
+        editorRecoveryPath_ = editorRecovery->filePath;
         FileReadOptions recoveryOptions;
         recoveryOptions.maxBytes = 16 * 1024 * 1024;
         std::string diskError;
@@ -123,16 +124,29 @@ int MainWindow::run() {
                 editorRecoveryPending_=true;
             }else{
                 editorRecoveryPending_=false;
-                std::string clearError;
-                if(!store_.clearEditorRecovery(&clearError)&&!clearError.empty())
-                    status_="Cannot clear editor recovery snapshot: "+clearError;
+                if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
+                    std::string clearError;
+                    if(!store_.clearEditorRecovery(&clearError)&&!clearError.empty())
+                        status_="Cannot clear editor recovery snapshot: "+clearError;
+                    else editorRecoveryPath_.clear();
+                }
             }
         }
         if(editorRecoveryPending_&&nowMs>=editorRecoveryDeadlineMs_){
             std::string recoveryError;
-            if(store_.saveEditorRecovery(activeFile_,editor_.text(),editorBaseContent_,true,&recoveryError))
+            if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
+                if(store_.saveEditorRecovery(activeFile_,editor_.text(),editorBaseContent_,true,&recoveryError)){
+                    editorRecoveryPending_=false;
+                    editorRecoveryPath_=activeFile_;
+                }else{
+                    status_="Editor recovery snapshot failed: "+recoveryError;
+                    editorRecoveryDeadlineMs_=nowMs+2000;
+                }
+            }else{
                 editorRecoveryPending_=false;
-            else{
+                status_="Existing recovery snapshot for "+editorRecoveryPath_+" retained; resolve it before another file can be crash-protected.";
+            }
+            if(false){
                 status_="Editor recovery snapshot failed: "+recoveryError;
                 editorRecoveryDeadlineMs_=nowMs+2000;
             }
@@ -452,6 +466,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     std::string recoveryError;
     auto recovery = store_.loadEditorRecovery(&recoveryError);
     if (recovery && recovery->baseExisted) {
+        editorRecoveryPath_ = recovery->filePath;
         FileReadOptions recoveryOptions;
         recoveryOptions.maxBytes = 16 * 1024 * 1024;
         std::string diskError;
