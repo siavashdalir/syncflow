@@ -962,6 +962,19 @@ bool ChatStore::createWriteProposal(const WriteProposalRecord& proposal, std::st
         if (error) *error = "Write proposal requires an ID, run ID and file path.";
         return false;
     }
+    constexpr std::size_t maxProposalBytes = 16 * 1024 * 1024;
+    if (proposal.proposedContent.size() > maxProposalBytes || proposal.baseContent.size() > maxProposalBytes) {
+        if (error) *error = "Write proposal exceeds the 16 MiB content safety limit.";
+        return false;
+    }
+    Statement count(db_, "SELECT COUNT(*) FROM write_proposals WHERE project_id=? AND status='pending'");
+    if (!count.ok() || !count.text(1, activeProjectId_) || sqlite3_step(count.p) != SQLITE_ROW) {
+        err(error, db_, "Count pending write proposals failed: "); return false;
+    }
+    if (sqlite3_column_int(count.p, 0) >= 8) {
+        if (error) *error = "The project already has 8 pending write proposals; review them before adding more.";
+        return false;
+    }
     Statement owner(db_, "SELECT 1 FROM agent_runs WHERE id=? AND project_id=?");
     if (!owner.ok() || !owner.text(1, proposal.runId) || !owner.text(2, activeProjectId_) ||
         sqlite3_step(owner.p) != SQLITE_ROW) {
