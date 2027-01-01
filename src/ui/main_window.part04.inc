@@ -227,14 +227,14 @@ void MainWindow::handleLlmEvents() {
         } else if (event.type == LlmEventType::CommandResult) {
             if (!activeApprovalId_.empty()) {
                 std::string persistenceError;
-                if (!store_.completeCommandExecution(activeApprovalId_, event.exitCode, event.timedOut,
+                if (!store_.completeCommandExecution(activeApprovalId_, event.exitCode, event.timedOut, event.cancelled,
                                                       event.standardOutput, event.standardError,
                                                       (std::int64_t)time(nullptr), &persistenceError)) {
                     status_ = "Command ran, but its result could not be persisted: " + persistenceError;
                     recordRunEvent("command_result_persistence_failed", persistenceError);
                 } else {
                     const std::string summary = event.program + " exit=" + std::to_string(event.exitCode) +
-                        (event.timedOut ? " timed_out" : "");
+                        (event.timedOut ? " timed_out" : (event.cancelled ? " cancelled" : ""));
                     recordRunEvent("command_execution_result", summary);
                 }
                 activeApprovalId_.clear();
