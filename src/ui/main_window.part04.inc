@@ -161,6 +161,13 @@ void MainWindow::handleLlmEvents() {
             recordRunEvent("progress", event.text);
             status_ = event.text;
             if (event.text == "Request cancelled.") {
+                if (!pendingApprovalId_.empty()) {
+                    store_.resolveCommandApproval(pendingApprovalId_, "cancelled",
+                                                  (std::int64_t)time(nullptr), nullptr);
+                    pendingApprovalId_.clear();
+                    pendingCommandId_ = -1;
+                    hasPendingCommand_ = false;
+                }
                 store_.updateRun(pendingRunId_, "cancelled", (std::int64_t)time(nullptr), event.text, nullptr);
                 recordRunEvent("run_cancelled", event.text);
                 llmBusy_ = false;
@@ -245,6 +252,7 @@ void MainWindow::approveCommand(bool yes) {
         // Fail closed: if the durable decision cannot be recorded, release the
         // worker only with a denial so the command cannot execute.
         llm_.resolveCommandApproval(commandId, false);
+        store_.resolveCommandApproval(approvalId, "cancelled", (std::int64_t)time(nullptr), nullptr);
         status_ = "Command denied because its decision could not be persisted: " + persistenceError;
         recordRunEvent("command_approval_persistence_failed", persistenceError);
     } else if (accepted) {
