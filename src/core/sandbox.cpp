@@ -46,7 +46,7 @@ void readPipe(int fd,std::string& target,std::size_t limit,bool& closed){char b[
 const std::vector<std::string>& SandboxRunner::defaultAllowedPrograms(){static const std::vector<std::string> p={"git","cmake","make","ninja","g++","gcc","clang++","clang","cc","c++","python3","python","node","npm","pnpm","yarn","pytest","ctest","meson","cargo","rustc","go","php","grep","find","sed","awk","cat","ls","pwd","mkdir","touch","rm","cp","mv","tar","7z"};return p;}
 bool SandboxRunner::isAvailable()const{const char* mode=std::getenv("SYNCFLOW_SANDBOX");if(mode&&std::string(mode)=="incus"){const char* name=std::getenv("SYNCFLOW_INCUS_INSTANCE");return name&&*name&&existsOnPath("incus");}return existsOnPath("bwrap");}
 std::string SandboxRunner::backendName()const{const char* mode=std::getenv("SYNCFLOW_SANDBOX");return(mode&&std::string(mode)=="incus")?"Incus":"bubblewrap";}
-SandboxResult SandboxRunner::run(const std::string& workspace,const std::string& program,const std::vector<std::string>& args,int timeoutMs,std::size_t outputLimit)const{
+SandboxResult SandboxRunner::run(const std::string& workspace,const std::string& program,const std::vector<std::string>& args,int timeoutMs,std::size_t outputLimit,const std::atomic<bool>* cancelFlag)const{
  SandboxResult fail;auto& allowed=defaultAllowedPrograms();if(program.empty()||program.find('/')!=std::string::npos||program.find('\\')!=std::string::npos||std::find(allowed.begin(),allowed.end(),program)==allowed.end()){fail.standardError="Program must be an allowlisted executable name, not a path.";return fail;}
  std::error_code ec;auto root=std::filesystem::canonical(workspace,ec);if(ec||!std::filesystem::is_directory(root)){fail.standardError="Workspace directory is unavailable.";return fail;}
  const char* mode=std::getenv("SYNCFLOW_SANDBOX");
@@ -77,11 +77,12 @@ SandboxResult SandboxRunner::run(const std::string& workspace,const std::string&
         "--chdir","/workspace","--",program};
   if(std::filesystem::exists("/usr/lib64")) argv.insert(argv.end()-1,{"--symlink","usr/lib64","/lib64"});
  }
- argv.insert(argv.end(),args.begin(),args.end());return runProcess(argv,environment,timeoutMs,outputLimit);
+ argv.insert(argv.end(),args.begin(),args.end());return runProcess(argv,environment,timeoutMs,outputLimit,cancelFlag);
 }
-SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,const std::vector<std::string>& environment,int timeoutMs,std::size_t outputLimit)const {
+SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,const std::vector<std::string>& environment,int timeoutMs,std::size_t outputLimit,const std::atomic<bool>* cancelFlag)const {
  SandboxResult result;
  if(argv.empty()){result.standardError="Empty sandbox command.";return result;}
+ if(cancelFlag&&cancelFlag->load()){result.cancelled=true;return result;}
 
  // Resolve PATH and construct argv in the parent. The child of a multithreaded
  // process must not allocate, use stdio, or call PATH-searching exec wrappers.
@@ -161,18 +162,32 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,con
  nonblock(outPipe[0]);
  nonblock(errPipe[0]);
  bool outClosed=false,errClosed=false,done=false;
+ bool cancellationSent=false, cancellationKilled=false;
  int status=0;
  const auto start=std::chrono::steady_clock::now();
+ auto cancellationDeadline=start;
  while(!done||!outClosed||!errClosed){
   pollfd pfds[2]={{outPipe[0],POLLIN|POLLHUP,0},{errPipe[0],POLLIN|POLLHUP,0}};
   ::poll(pfds,2,50);
   if(!outClosed&&pfds[0].revents)readPipe(outPipe[0],result.standardOutput,outputLimit,outClosed);
   if(!errClosed&&pfds[1].revents)readPipe(errPipe[0],result.standardError,outputLimit,errClosed);
   if(!done){const pid_t waited=::waitpid(pid,&status,WNOHANG);if(waited==pid)done=true;else if(waited<0&&errno!=EINTR)done=true;}
-  if(std::chrono::steady_clock::now()-start>=std::chrono::milliseconds(std::max(1,timeoutMs))&&(!done||!outClosed||!errClosed)){
+  const auto now=std::chrono::steady_clock::now();
+  if(cancelFlag&&cancelFlag->load()&&!cancellationSent){
+   result.cancelled=true;
+   cancellationSent=true;
+   cancellationDeadline=now+std::chrono::milliseconds(500);
+   ::kill(-pid,SIGTERM);
+  }
+  if(cancellationSent&&!cancellationKilled&&now>=cancellationDeadline&&(!done||!outClosed||!errClosed)){
+   cancellationKilled=true;
+   ::kill(-pid,SIGKILL);
+   if(!done){::kill(pid,SIGKILL);while(::waitpid(pid,&status,0)<0&&errno==EINTR){}done=true;}
+  }
+  if(!cancellationSent&&now-start>=std::chrono::milliseconds(std::max(1,timeoutMs))&&(!done||!outClosed||!errClosed)){
    result.timedOut=true;
    ::kill(-pid,SIGKILL);
-   if(!done){::kill(pid,SIGKILL);while(::waitpid(pid,&status,0)<0&&errno==EINTR){}}
+   if(!done){::kill(pid,SIGKILL);while(::waitpid(pid,&status,0)<0&&errno==EINTR){}done=true;}
    break;
   }
  }
