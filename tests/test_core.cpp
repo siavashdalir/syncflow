@@ -64,10 +64,14 @@ int main() {
 
     const auto temp = fs::temp_directory_path() / ("syncflow-test-" + std::to_string(::getpid()));
     const auto outside = fs::temp_directory_path() / ("syncflow-outside-" + std::to_string(::getpid()));
+    const auto outsideDir = fs::temp_directory_path() / ("syncflow-outside-dir-" + std::to_string(::getpid()));
     fs::remove_all(temp);
+    fs::remove_all(outsideDir);
     fs::create_directories(temp);
+    fs::create_directories(outsideDir);
     { std::ofstream f(temp / "a.txt"); f << "safe"; }
     { std::ofstream f(outside); f << "outside"; }
+    { std::ofstream f(outsideDir / "secret.txt"); f << "outside-secret"; }
 
     SandboxRunner sandbox;
     const auto rejectedPath = sandbox.run(temp.string(), "/usr/bin/echo", {"must-not-run"});
@@ -99,6 +103,13 @@ int main() {
     std::error_code symlinkError;
     fs::create_symlink(outside, temp / "escape.txt", symlinkError);
     if (!symlinkError) assert(!files.readFile("escape.txt", &error));
+    // Parent-directory symlinks must be rejected by descriptor-anchored I/O too.
+    fs::create_directory_symlink(outsideDir, temp / "linked-dir", symlinkError);
+    if (!symlinkError) {
+        assert(!files.readFile("linked-dir/secret.txt", &error));
+        assert(!files.writeFile("linked-dir/created.txt", "must-not-escape", &error));
+        assert(!fs::exists(outsideDir / "created.txt"));
+    }
 
     ChatStore store;
     const auto dbPath = (temp / "history.sqlite").string();
@@ -169,6 +180,7 @@ int main() {
     sqlite3_close(rawDb);
 
     fs::remove_all(temp);
+    fs::remove_all(outsideDir);
     fs::remove(outside);
     std::cout << "SyncFlow core tests passed\n";
     return 0;
