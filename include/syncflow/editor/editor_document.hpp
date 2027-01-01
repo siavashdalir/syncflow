@@ -1,15 +1,18 @@
 #pragma once
 #include "syncflow/editor/scanner.hpp"
 #include <cstddef>
+#include <cstdint>
 #include <set>
 #include <string>
 #include <vector>
 
 namespace syncflow::editor {
-struct EditRecord { std::string before, after; std::size_t caretBefore=0, caretAfter=0; };
+struct EditRecord { std::string before, after; std::size_t caretBefore=0, caretAfter=0; std::uint64_t stateBefore=0, stateAfter=0; };
 class EditorDocument {
 public:
     void setText(std::string text, std::string language);
+    bool isDirty() const { return currentStateId_ != savedStateId_; }
+    void markSaved() { savedStateId_ = currentStateId_; }
     const std::string& text() const { return text_; }
     const std::string& language() const { return language_; }
     const ScanResult& scanMap() const { return scan_; }
@@ -35,6 +38,7 @@ private:
     std::string text_, language_="text";
     ScanResult scan_;
     std::size_t caret_=0, anchor_=0;
+    std::uint64_t currentStateId_=0, savedStateId_=0, nextStateId_=0;
     std::vector<EditRecord> undo_, redo_;
     std::set<std::size_t> folded_;
 };
