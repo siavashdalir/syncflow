@@ -87,7 +87,7 @@ The Incus instance must already mount the selected project at `/workspace` and c
 ## Storage
 
 - SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations through version 7; durable run/event/command-approval records; stable project registry and project-scoped conversations, messages, runs, timelines, approvals, editor recovery snapshots and durable write proposals).
-- Project files: beneath the selected `SYNCFLOW_WORKSPACE` root. The global-bar project label opens a recent-project dropdown with an **Open project folder by path** action; `SYNCFLOW_WORKSPACE` remains available for startup selection.
+- Project files: beneath the selected `SYNCFLOW_WORKSPACE` root. The global-bar project label opens a recent-project dropdown with **Enter path** and **Browse folders** actions; `SYNCFLOW_WORKSPACE` remains available for startup selection.
 - Editor recovery: dirty editor buffers are debounced into project-scoped SQLite snapshots; startup restores a snapshot only when the on-disk base still matches, and retains conflicting snapshots until explicitly discarded.
 - API key: process environment only.
 - Startup: an exclusive database-adjacent lock prevents concurrent SyncFlow instances from racing recovery. On restart, stale pending approvals are cancelled, in-flight command outcomes become `unknown`, and interrupted runs are marked failed with timeline events.
