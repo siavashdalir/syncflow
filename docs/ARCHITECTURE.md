@@ -13,7 +13,7 @@ The SyncFlow event loop follows Xlive's idle-friendly event model: process pendi
 - `src/core/file_service.cpp`: project-root directory descriptor, Linux `openat2`/safe `openat` fallback, no-symlink file reads, descriptor-relative temporary writes and atomic `renameat` replacement.
 - `src/core/chat_store.cpp`: SQLite storage for groups, chats, messages, drafts, attachments, tool calls and app/editor state.
 - `src/core/llm_client.cpp`: Gemini REST client, function declarations, tool execution and an event queue signaled to the UI through a non-blocking pipe.
-- `src/core/sandbox.cpp`: bubblewrap / optional Incus command execution boundary, argument-vector launch, output capture and resource limits.
+- `src/core/sandbox.cpp`: bubblewrap / optional Incus command execution boundary, argument-vector launch, output capture and resource limits. The launcher resolves its executable and prepares argv/environment in the parent; the post-fork child performs only descriptor/process setup and `execve`, closes inherited host descriptors, and fails closed if resource limits cannot be applied. The launcher receives a small environment allowlist, and bubblewrap uses `--clearenv` before setting the guest HOME/PATH/locale.
 
 ## Workspace model
 
