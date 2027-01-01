@@ -555,6 +555,17 @@ int main() {
     const auto projectDbPath = (fs::temp_directory_path() /
         ("syncflow-projects-" + std::to_string(::getpid()) + ".sqlite")).string();
     fs::remove(projectDbPath);
+    const auto freshTrustDbPath = (fs::temp_directory_path() /
+        ("syncflow-fresh-trust-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(freshTrustDbPath);
+    ChatStore freshTrustStore;
+    assert(freshTrustStore.open(freshTrustDbPath, &error));
+    std::string freshProjectId;
+    assert(freshTrustStore.ensureProject("/workspace/fresh-project", &freshProjectId, &error));
+    assert(!freshTrustStore.activeProjectTrusted());
+    freshTrustStore.close();
+    fs::remove(freshTrustDbPath);
+
     ChatStore projectStore;
     assert(projectStore.open(projectDbPath, &error));
     assert(projectStore.activeProjectTrusted());
