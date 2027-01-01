@@ -37,7 +37,7 @@
 
     void handleKey(XKeyEvent& key, KeySym sym, const std::string& utf8) {
         if (!owner_ || chatInput_.is_focused() || searchInput_.is_focused() || projectPathInput_.is_focused()) return;
-        if (sym == XK_Escape && projectMenuOpen_) { projectMenuOpen_ = false; owner_->canvas_->invalidate_all(); return; }
+        if (sym == XK_Escape && projectMenuOpen_) { projectMenuOpen_ = false; projectPathEntryOpen_ = false; projectPathInput_.set_focused(false); owner_->canvas_->invalidate_all(); return; }
         const bool ctrl = (key.state & ControlMask) != 0;
         const bool shift = (key.state & ShiftMask) != 0;
         if (ctrl && (sym == XK_s || sym == XK_S)) { owner_->saveEditor(); return; }
