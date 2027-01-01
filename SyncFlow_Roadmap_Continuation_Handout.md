@@ -474,7 +474,7 @@ Limitations:
 - Manual X11 interaction and runtime attempts to force unexpected tool calls in an untrusted project were not performed.
 
 
-### 3.18 Workspace relinking for moved projects — implemented, Build/Test passed
+### 3.18 Workspace relinking for moved projects — implemented, CI-validated
 
 Changes:
 - `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
@@ -493,7 +493,7 @@ Limitations:
 - Relinking changes the registry association; it does not move files or merge two populated projects.
 - If the destination path is already registered to a populated project, the operation is refused.
 - If startup is configured with a missing `SYNCFLOW_WORKSPACE`, launch with the new folder or without that stale override to reach the UI relink flow.
-- GitHub Actions run `53175019153` passed Configure, Build and Test for the database relink API and identity/trust tests. Run `53175151164` passed Build and Test for the integrated UI relink flow; the workflow completion step was still pending at the last check.
+- GitHub Actions run `53175019153` passed Configure, Build and Test for the database relink API and identity/trust tests. Run `53175151164` passed Configure, Build and Test for the integrated UI relink flow.
 - No manual X11 relink test was run.
 
 
@@ -663,7 +663,7 @@ Verified project persistence and recent-project switching commits:
 - GitHub Actions run `53173607398` passed Configure, Build and Test for the graphical project directory browser.
 - GitHub Actions run `53174474436` passed Configure, Build and Test for schema v8 trust defaults, explicit trust persistence and LLM tool gating.
 - GitHub Actions run `53175019153` passed Configure, Build and Test for project relinking, stable identity/trust preservation, empty-destination cleanup and populated-destination rejection.
-- GitHub Actions run `53175151164` passed Build and Test for the integrated UI relink flow; its workflow completion step was still pending at the last check.
+- GitHub Actions run `53175151164` passed Configure, Build and Test for the integrated UI relink flow.
 - Earlier failures were corrected: run `53173470210` exposed an unavailable `surface_panel` token; the browser was changed to `surface_base`, then run `53173607398` passed.
 - No local build/test or manual X11 interaction/crash-restart/relink validation was performed.
 
