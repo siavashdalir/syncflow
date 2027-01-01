@@ -431,6 +431,22 @@ Limitations:
 - No local build or manual X11 multi-proposal test was run.
 
 
+### 3.16 Graphical project directory browser — implemented, CI pending
+
+Changes:
+- `src/ui/main_window.part00.inc`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`
+  - The recent-project dropdown now offers both **Enter path** and **Browse folders**.
+  - The in-app browser starts at the current project root and supports Home/Up navigation, folder entry, mouse-wheel scrolling, Open this folder and Cancel.
+  - Directory enumeration is bounded to 2,048 entries and skips symlink entries; names are sorted case-insensitively.
+  - Selecting a folder passes its path through the existing guarded project-switch flow; FileService canonicalizes and opens the root descriptor.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- The directory browser is implemented but not yet validated by a CI run or manual X11 interaction.
+- Directory enumeration is capped at 2,048 entries; no paging/search or bookmarks are provided.
+- Project trust state, workspace relinking and project overview remain outstanding.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -542,6 +558,20 @@ Verified project persistence and recent-project switching commits:
 - `fe0617f5a5a166e39254ceb5015f08d4d9175942` — record latest proposal preview and CAS validation state.
 - `c7740651b6fd2beb6e60405d0bbc21650ca1553c` — update handout with compare-before-write hardening.
 - `751be14d5ea1a1d27c0aef2482b29aec3e589cda` — record successful compare-before-write CI validation.
+- `4dd522ab059b89613f1cb888a72fd29a6edf6f0b` — add bounded non-symlink directory enumeration.
+- `d332d88175fbe5b13946fff18f85849b3e3801a3` — render project directory browser.
+- `67e8fa3f5c87c2eff371719d161f75105c3344c5` — use supported neutral error color in browser.
+- `e1ec04456540a5750a47a2c20782ed0a374b3220` — render directory browser overlay.
+- `f8565cf59a3d2cbd604f3edb3482e2955a08c84c` — add wheel scrolling.
+- `c1e40ca66e96102745e668b6b8836dd00625e022` — wire folder navigation and selection.
+- `2ce4d6ef141b7f5f1ea56d7a3ccec646ffd47c22` — close browser mode on global project actions.
+- `68c951e222b9087ffa09f6ad474625a70a7c0bd1` — add Escape return to project menu.
+- `b3a7ec103589928ea6d9403c8132cda34219a6db` — align dropdown click regions with rendered rows.
+- `5b9d33b2597dd7a73f95d53f828059f8e7bd0ad0` — include character classification for directory sorting.
+- `fbdc2d548b830ae1c895913750f393b9503c51e7` — document directory browser in README.
+- `6641983614747e35a96173612eadc0d80c29532c` — document native directory browser architecture.
+- `bb68ef04993960f85ccb84514111b0c05fd78216` — document symlink-safe directory browsing.
+
 
 
 - `d2d26b2daa71b0bf642eed09cb3116c0cc0faa2b` — document schema v7 proposal storage.
@@ -578,7 +608,7 @@ Verified project persistence and recent-project switching commits:
    - Add backup/restore and interrupted-upgrade recovery after the migration model stabilizes.
 4. **Project-scoped persistence (BUG-006, partial)**
    - Stable project IDs/registry, legacy chat migration, and isolation for groups, chats, drafts, messages, runs, timelines and command approvals are implemented.
-   - Native recent-project dropdown is implemented; native directory picker, explicit open/reopen and workspace relinking remain outstanding.
+   - Recent-project dropdown, absolute path entry and graphical directory browser are implemented; project trust state, workspace relinking and overview remain outstanding.
    - Scope app settings, editor state, tasks and context to project identity.
 5. **Unsaved editor protection (BUG-007, partial)**
    - Dirty state, Save/Discard/Cancel guards, debounced project-scoped crash snapshots and base-content conflict protection are implemented.
@@ -602,7 +632,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project dropdown is implemented; finish native folder open/reopen, trust state and project overview.
+1. Recent-project dropdown and graphical folder browser are implemented; finish project trust state, overview and workspace relinking.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
@@ -672,7 +702,7 @@ Verified project persistence and recent-project switching commits:
 - BUG-013: message content is truncated without expansion.
 - BUG-014: no streaming assistant response.
 - BUG-015: editor clipboard shortcuts are missing.
-- BUG-016: visible recent-project dropdown is implemented; native folder picker, project trust state, overview and workspace relinking remain outstanding.
+- BUG-016: visible recent-project dropdown, path entry and graphical folder browser are implemented; project trust state, overview and workspace relinking remain outstanding.
 - BUG-017: workspace layout and key preferences are not persisted.
 - BUG-018: chat/group lifecycle operations are incomplete.
 - BUG-019: failed LLM worker startup can leave a saved user message without retry state.
