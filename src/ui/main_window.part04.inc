@@ -608,22 +608,86 @@ void MainWindow::approveCommand(bool yes) {
     pendingCommandClassification_ = CommandClassification{};
     if (canvas_) canvas_->invalidate_all();
 }
-void MainWindow::approveWrite(bool yes){
- if(!hasPendingWrite_)return;
- const std::string approvedPath=pendingPath_;
- if(yes){
-  std::string e;
-  if(files_.writeFile(approvedPath,pendingContent_,&e)){
-   status_="Approved and saved "+approvedPath;
-   for(auto& group:groups_)for(auto& chat:group.chats)if(chat.id==pendingChatId_){
-    ChatMessage note;note.role="ai";note.text="User approved the proposed write and saved "+approvedPath+".";note.changedFiles={approvedPath};note.createdAt=(long long)time(nullptr);
-    chat.messages.push_back(note);store_.appendMessage(chat.id,note,nullptr);
-   }
-   openFile(approvedPath);
-  }else status_="Write failed: "+e;
- }else status_="Rejected AI write proposal for "+approvedPath+".";
- hasPendingWrite_=false;pendingPath_.clear();pendingContent_.clear();pendingOldContent_.clear();pendingReason_.clear();
- if(canvas_)canvas_->invalidate_all();
+void MainWindow::activatePendingWrite() {
+    hasPendingWrite_ = !pendingWriteQueue_.empty();
+    if (!hasPendingWrite_) {
+        pendingPath_.clear();
+        pendingContent_.clear();
+        pendingOldContent_.clear();
+        pendingReason_.clear();
+        pendingChatId_.clear();
+        return;
+    }
+    const auto& proposal = pendingWriteQueue_.front();
+    pendingPath_ = proposal.filePath;
+    pendingContent_ = proposal.proposedContent;
+    pendingOldContent_ = proposal.baseContent;
+    pendingReason_ = proposal.reason;
+    pendingChatId_ = proposal.chatId;
+}
+
+void MainWindow::approveWrite(bool yes) {
+    if (pendingWriteQueue_.empty()) { activatePendingWrite(); return; }
+    const WriteProposalRecord proposal = pendingWriteQueue_.front();
+    std::string error;
+    if (!yes) {
+        if (!store_.resolveWriteProposal(proposal.id, "rejected", &error)) {
+            status_ = "Could not persist write rejection: " + error;
+            if (canvas_) canvas_->invalidate_all();
+            return;
+        }
+        status_ = "Rejected write proposal for " + proposal.filePath;
+    } else {
+        if (!store_.resolveWriteProposal(proposal.id, "approved", &error)) {
+            status_ = "Could not persist write approval: " + error;
+            if (canvas_) canvas_->invalidate_all();
+            return;
+        }
+        FileReadOptions options;
+        options.maxBytes = 16 * 1024 * 1024;
+        std::string readError;
+        auto current = files_.readFile(proposal.filePath, &readError, options);
+        const bool missingFile = !current &&
+            readError.find("No such file or directory") != std::string::npos;
+        const bool baseMatches = proposal.baseExisted
+            ? (current && *current == proposal.baseContent)
+            : missingFile;
+        if (!baseMatches) {
+            if (!store_.resolveWriteProposal(proposal.id, "stale", &error)) {
+                status_ = "File changed since the proposal was created; stale state could not be persisted: " + error;
+                if (canvas_) canvas_->invalidate_all();
+                return;
+            }
+            status_ = "Rejected stale write proposal for " + proposal.filePath +
+                "; the file changed after the proposal was created.";
+        } else {
+            std::string writeError;
+            if (!files_.writeFile(proposal.filePath, proposal.proposedContent, &writeError)) {
+                if (!store_.resolveWriteProposal(proposal.id, "failed", &error))
+                    status_ = "Write failed: " + writeError + " | Could not persist failure: " + error;
+                else status_ = "Write failed: " + writeError;
+            } else {
+                if (!store_.resolveWriteProposal(proposal.id, "applied", &error))
+                    status_ = "Saved " + proposal.filePath + "; proposal result could not be persisted and will recover as unknown: " + error;
+                else status_ = "Approved and saved " + proposal.filePath;
+                for (auto& group : groups_) for (auto& chat : group.chats) if (chat.id == proposal.chatId) {
+                    ChatMessage note;
+                    note.role = "ai";
+                    note.text = "User approved the proposed write and saved " + proposal.filePath + ".";
+                    note.changedFiles = {proposal.filePath};
+                    note.createdAt = (long long)time(nullptr);
+                    chat.messages.push_back(note);
+                    store_.appendMessage(chat.id, note, nullptr);
+                }
+                openFile(proposal.filePath);
+            }
+        }
+    }
+    pendingWriteQueue_.erase(pendingWriteQueue_.begin());
+    activatePendingWrite();
+    if (hasPendingWrite_)
+        status_ += " | " + std::to_string(pendingWriteQueue_.size()) + " proposal(s) remain; next: " + pendingPath_;
+    if (canvas_) canvas_->invalidate_all();
 }
 
 } // namespace syncflow::ui_native
