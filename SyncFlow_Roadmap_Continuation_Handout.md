@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `4baf7456627209dccd2ef3628d323335d9246813`
+**Latest repository head inspected:** `8b37039814fec13ecb33860eaf6d54f6cad9d43b`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -375,6 +375,34 @@ Limitations:
 - Dropdown UI passed CI in run `53170983806` for `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7`. The subsequent path-input and Escape-focus refinements are newer and have not yet been validated by CI. Interactive X11 behavior has not been manually exercised; no local build was run.
 
 
+### 3.14 Project-scoped editor crash recovery — implemented, CI validation in progress
+
+Changes:
+- `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Schema v6 adds `editor_recovery`, scoped to the active project.
+  - Added save/load/clear APIs for a recovery record containing the relative file path, unsaved buffer, captured base content, base-existence flag and timestamp.
+  - Recovery snapshots are capped at 16 MiB for both buffer and base content.
+- `include/syncflow/editor/editor_document.hpp`
+  - Exposed stable editor state identity and an explicit dirty mark used when restoring a crash snapshot.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part04.inc`
+  - Dirty buffers are debounced for 700 ms before persistence.
+  - Startup and project switching restore a snapshot only when the disk file still matches the captured base content.
+  - A disk mismatch is retained rather than overwritten; the status bar offers an explicit **Discard recovery** action.
+  - Successful save and explicit discard clear the corresponding snapshot. Existing conflicting snapshots are not silently overwritten by edits to another file.
+- `tests/test_core.cpp`
+  - Updated migration expectations to schema v6.
+  - Added editor recovery persistence, project isolation, clear, migration-table and size-limit tests.
+  - Added EditorDocument explicit dirty-state coverage.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- The database keeps one recovery snapshot per project, not multiple files/buffers.
+- Recovery is best-effort and only snapshots an existing text file; Save As/untitled recovery and a full recovery history are not implemented.
+- The base comparison is exact content comparison, not a cryptographic file hash.
+- CI run ID `53171836410` passed Configure, Build and Test for an earlier schema-v6 recovery implementation head. Run `53171926746` passed the explicit conflict/discard UI code. Run `53172002002` is validating the later 16 MiB guard and its regression test; no result was available at this handout update.
+- No local build or manual X11 crash/restart test was run.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -424,9 +452,36 @@ Verified project persistence and recent-project switching commits:
 
 
 
+
+- `928a186be348b4433c8567672b3ac518dfd290b4` — add typed editor recovery record.
+- `4ffa2767eaf7828aec68fabea5e96dd665dcc227` — expose recovery persistence APIs.
+- `edcb1c9fc16687c8c590f1e3d5f80feb1e365ba2` — add schema v6 editor recovery storage.
+- `fc94b9ee0980e41c5258ded25a8da3b35be898a5` — expose editor revision identity and dirty marking.
+- `b97c171eb4616510901f4cff7205d2cfbb01e080` — add UI recovery debounce state.
+- `5be52219af0d14d6b0505d74c93dc7c70aad7643` — restore recovery snapshot when disk base matches.
+- `3665f8b36cf8e9b21eeefd99f2dc0e243b7f311f` — debounce and persist dirty editor buffers.
+- `f49e0e8fd1061b288f17e67b1cdea3c592055b9b` — maintain base content on open/save.
+- `283b2a7fe37340fde2be2df6029a8a91cc9327bd` — restore editor recovery across project switching.
+- `bd8a6f89fa49e56d2d5f64b29c258d26e25e7d79` — clear recovery on explicit discard.
+- `95d169be17f4b7bbf6c702b2f510df24f794aecf` — track recovery path identity.
+- `70398533f9c0204418e1fca49f772e34b4c66244` — protect stale snapshots from overwrite.
+- `61eacf6d328ef5855123d9885a3a245329f7a9a9` — remove redundant retry branch.
+- `67315007b569361190b0ae9cbdc7daa7e600330b` — preserve snapshots across unrelated file operations.
+- `d77a051c39a7ec6a14f9556acdcb1327f5f45c7f` — clear in-memory recovery identity after discard.
+- `41ff572e55d222038e40c9c4b5cfe23f13cb1391` — preserve unrelated snapshots on save/close.
+- `0efe0cc38821b14ff7248651d6ee0bb9c150331a` — test restored dirty-state marking.
+- `261a21fd8b9956d6df3e2eb321b909bd7eb015bd` — track recovery conflicts.
+- `28fa50b73d02621c97fef23490883dde3388b945` — show conflict discard action.
+- `8b3e4d2bcbf4527433a08a862a0cc1ee0abd7954` — wire explicit stale recovery discard.
+- `b532aff9fb16aa11776d26cf522f36bd83a920cd` — resume crash protection after conflict discard.
+- `3391f0678ccb84c79bc4d85409d8ae4ac4cd2e25` — require explicit resolution before overwriting conflicts.
+- `f660f6d9c07cf3980239192edaf792847d5f21cd` — cap recovery snapshots at 16 MiB.
+- `8dbbd2f6e2b8d4dbf82a9817df0d34b14d088292` — test the 16 MiB recovery limit.
+- `8b37039814fec13ecb33860eaf6d54f6cad9d43b` — document editor recovery storage.
+
 ## 5. Validation state
 
-**Project persistence, recent-project ordering and dropdown UI compile/core-test validation are green. Manual X11 interaction remains unverified.**
+**Project persistence and recent-project UI are CI-validated. Editor crash recovery is implemented; latest size-limit regression validation is running.**
 
 - GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
 - GitHub Actions run ID `53170548155` failed Test (Build passed) for `7712c5ab9f2e17de2170a016829fc0cc4119e776`. The recency-order test exposed one-second timestamp ties in `ensureProject()`.
@@ -457,9 +512,8 @@ Verified project persistence and recent-project switching commits:
    - Native recent-project dropdown is implemented; native directory picker, explicit open/reopen and workspace relinking remain outstanding.
    - Scope app settings, editor state, tasks and context to project identity.
 5. **Unsaved editor protection (BUG-007, partial)**
-   - Dirty state and saved revision tracking plus Save/Discard/Cancel guards on file open and window close are implemented.
-   - Save As for untitled documents.
-   - Crash recovery and restore tests.
+   - Dirty state, Save/Discard/Cancel guards, debounced project-scoped crash snapshots and base-content conflict protection are implemented.
+   - One recovery snapshot per project is supported; multi-buffer recovery, Save As for untitled documents and manual runtime crash/restart validation remain.
 6. **Durable multi-proposal review queue (BUG-008)**
    - Unique proposal IDs and originating run identity.
    - Base file revision/hash and stale approval checks.
@@ -513,7 +567,7 @@ Verified project persistence and recent-project switching commits:
 ### Phase 4 — editor and code intelligence
 
 1. Clipboard, find/replace, go-to-line, multi-cursor, indentation and line operations.
-2. Dirty state, recovery and external-change detection.
+2. Dirty state and basic crash recovery are implemented; add multi-buffer recovery and external-change detection.
 3. Large-file performance and cached rendering.
 4. Tree-sitter incremental parsing.
 5. LSP integration and diagnostics.
