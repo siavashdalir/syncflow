@@ -62,13 +62,26 @@ int main() {
 
     editor::EditorDocument doc;
     doc.setText("int main() {\n  return 0;\n}\n", "cpp");
+    assert(!doc.isDirty());
     doc.setCaret(0);
     doc.insert("// start\n");
+    assert(doc.isDirty());
     assert(doc.text().find("// start") == 0);
     doc.undo();
+    assert(!doc.isDirty());
     assert(doc.text().find("int main") == 0);
     doc.redo();
+    assert(doc.isDirty());
     assert(doc.text().find("// start") == 0);
+    doc.markSaved();
+    assert(!doc.isDirty());
+    doc.undo();
+    assert(doc.isDirty());
+    doc.redo();
+    assert(!doc.isDirty());
+    doc.undo();
+    doc.insert("// branch edit\n");
+    assert(doc.isDirty());
 
     const auto temp = fs::temp_directory_path() / ("syncflow-test-" + std::to_string(::getpid()));
     const auto outside = fs::temp_directory_path() / ("syncflow-outside-" + std::to_string(::getpid()));
