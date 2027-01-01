@@ -88,7 +88,7 @@ The Incus instance must already mount the selected project at `/workspace` and c
 
 - SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations; version 4 includes durable run/event/command-approval tables, risk metadata and bounded command execution results and native UI persistence; command decisions are stored before the waiting model worker is released)
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root.
-- API key: process environment only.
+- API key: process environment only.\n- Startup: an exclusive database-adjacent lock prevents concurrent SyncFlow instances from racing recovery. On restart, stale pending approvals are cancelled, in-flight command outcomes become `unknown`, and interrupted runs are marked failed with timeline events.
 
 ## Validation status
 
