@@ -122,19 +122,29 @@ bool ChatStore::open(const std::string& path, std::string* error) {
     sqlite3_busy_timeout(db_, 5000);
     if (!exec(db_, "PRAGMA foreign_keys=ON", error, "SQLite foreign-key setup failed: ") ||
         !exec(db_, "PRAGMA journal_mode=WAL", error, "SQLite WAL setup failed: ") ||
-        !exec(db_, "PRAGMA synchronous=NORMAL", error, "SQLite synchronous setup failed: ")) return false;
-    return ensureSchema(error);
+        !exec(db_, "PRAGMA synchronous=NORMAL", error, "SQLite synchronous setup failed: ")) {
+        close();
+        return false;
+    }
+    if (!ensureSchema(error)) {
+        close();
+        return false;
+    }
+    return true;
 }
 void ChatStore::close() {
     if (db_) { sqlite3_close(db_); db_ = nullptr; }
 }
 bool ChatStore::ensureSchema(std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
-    Statement version(db_, "PRAGMA user_version");
-    if (!version.ok() || sqlite3_step(version.p) != SQLITE_ROW) {
-        err(error, db_, "SQLite schema version read failed: "); return false;
+    int currentVersion = 0;
+    {
+        Statement version(db_, "PRAGMA user_version");
+        if (!version.ok() || sqlite3_step(version.p) != SQLITE_ROW) {
+            err(error, db_, "SQLite schema version read failed: "); return false;
+        }
+        currentVersion = sqlite3_column_int(version.p, 0);
     }
-    int currentVersion = sqlite3_column_int(version.p, 0);
     constexpr int latestVersion = 2;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
