@@ -17,7 +17,8 @@ public:
     std::string backendName() const;
     SandboxResult run(const std::string& workspace, const std::string& program,
                       const std::vector<std::string>& arguments,
-                      int timeoutMs = 120000, std::size_t outputLimit = 2*1024*1024) const;
+                      int timeoutMs = 120000, std::size_t outputLimit = 64*1024,
+                      const std::atomic<bool>* cancelFlag = nullptr) const;
     static const std::vector<std::string>& defaultAllowedPrograms();
 private:
     SandboxResult runProcess(const std::vector<std::string>& argv,
