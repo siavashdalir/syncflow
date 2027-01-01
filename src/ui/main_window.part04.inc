@@ -113,9 +113,35 @@ bool MainWindow::initialize() {
 int MainWindow::run() {
     if(!initialize())return 1;const int xfd=ConnectionNumber(display_);
     while(running_){XEvent ev;while(XPending(display_)){XNextEvent(display_,&ev);handleEvent(ev);}ui::ctx().sched.run(anim::now_ms());ui::ctx().flush_dirty();XFlush(display_);
-        if(draftDirty_&&(long long)anim::now_ms()>=draftDeadlineMs_)saveDraft();
+        const long long nowMs = (long long)anim::now_ms();
+        if(draftDirty_&&nowMs>=draftDeadlineMs_)saveDraft();
+        const std::uint64_t editorState = editor_.stateId();
+        if(editorState!=editorRecoveryStateId_){
+            editorRecoveryStateId_=editorState;
+            if(editor_.isDirty()&&!activeFile_.empty()){
+                editorRecoveryDeadlineMs_=nowMs+700;
+                editorRecoveryPending_=true;
+            }else{
+                editorRecoveryPending_=false;
+                std::string clearError;
+                if(!store_.clearEditorRecovery(&clearError)&&!clearError.empty())
+                    status_="Cannot clear editor recovery snapshot: "+clearError;
+            }
+        }
+        if(editorRecoveryPending_&&nowMs>=editorRecoveryDeadlineMs_){
+            std::string recoveryError;
+            if(store_.saveEditorRecovery(activeFile_,editor_.text(),editorBaseContent_,true,&recoveryError))
+                editorRecoveryPending_=false;
+            else{
+                status_="Editor recovery snapshot failed: "+recoveryError;
+                editorRecoveryDeadlineMs_=nowMs+2000;
+            }
+        }
         handleLlmEvents();if(XPending(display_))continue;
-        pollfd fds[2]={{xfd,POLLIN,0},{llm_.wakeFd(),POLLIN,0}};int n=llm_.wakeFd()>=0?2:1;int timeout=ui::ctx().sched.timeout_ms(anim::now_ms());if(draftDirty_){int due=(int)std::max(0LL,draftDeadlineMs_-(long long)anim::now_ms());timeout=timeout<0?due:std::min(timeout,due);}poll(fds,n,timeout);
+        pollfd fds[2]={{xfd,POLLIN,0},{llm_.wakeFd(),POLLIN,0}};int n=llm_.wakeFd()>=0?2:1;int timeout=ui::ctx().sched.timeout_ms(anim::now_ms());
+        if(draftDirty_){int due=(int)std::max(0LL,draftDeadlineMs_-(long long)anim::now_ms());timeout=timeout<0?due:std::min(timeout,due);}
+        if(editorRecoveryPending_){int due=(int)std::max(0LL,editorRecoveryDeadlineMs_-(long long)anim::now_ms());timeout=timeout<0?due:std::min(timeout,due);}
+        poll(fds,n,timeout);
     }
     saveDraft();return 0;
 }
