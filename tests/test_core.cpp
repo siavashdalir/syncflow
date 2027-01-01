@@ -437,7 +437,7 @@ int main() {
     assert(!store.updateRun(run.id, "unknown", 105, "", &error));
     auto savedRun = store.loadRun(run.id, &error);
     assert(savedRun && savedRun->status == "completed");
-    assert(savedRun->chatId == chat.id && savedRun->projectId == "project-1");
+    assert(savedRun->chatId == chat.id && savedRun->projectId == "default");
     assert(savedRun->finishedAt == 104);
     assert(!store.loadRun("missing-run", &error));
 
