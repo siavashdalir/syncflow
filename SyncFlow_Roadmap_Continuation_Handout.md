@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `234794e6d21c03504ed55e8e0b6dd590afac1b7c`
+**Latest repository head inspected:** `dbd33d6a210c31adecb54eb7ccb20d06e60272c3`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `234794e6d21c03504ed55e8e0b6dd590afac1b7c`.
+- Latest commit at handoff: `dbd33d6a210c31adecb54eb7ccb20d06e60272c3`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -278,6 +278,28 @@ Limitations:
 - This milestone has not yet completed CI validation.
 
 
+
+### 3.10 Bounded file reads and explicit text override — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/file_service.hpp`, `src/core/file_service.cpp`
+  - Added `FileReadOptions` with a 1 MiB default limit and `allowBinary=false`.
+  - Check file size with `fstat` before reading and enforce the limit again while streaming in case the file grows after the initial stat.
+  - Reject NUL-containing data by default with an explicit binary-content error.
+  - Permit a caller-supplied bounded override; this does not disable the maximum byte limit.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part04.inc`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part01.inc`
+  - When a file is rejected as binary or too large, the status bar offers **Open as text**.
+  - The explicit UI override allows binary content and raises the cap to 16 MiB; it remains bounded.
+- `tests/test_core.cpp`
+  - Added binary rejection, explicit override, file-size rejection and larger bounded-read coverage.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- Binary detection is a NUL-byte heuristic, not comprehensive file-type detection.
+- LLM file tools retain the strict default 1 MiB/non-binary behavior and cannot request the UI override.
+- This file-discovery/read batch has not yet completed CI validation.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -437,17 +459,32 @@ All commits are on `main`:
 | `e2ce6888bd80c3f01041ac5676f8303bd5781503` | Document bounded file discovery and project ignore rules |
 | `b64166f509e816390d187ca8ca4dbe36a0a7ceb7` | Document bounded file discovery and ignore rules |
 | `27ee64e6b813e525204ff30be7f8968273814009` | Document bounded but path-based file discovery limitation |
+| `be96ee124eaf00e11bfbcfb56872de5c1b987aa1` | Add explicit bounded text/binary file read options |
+| `4a71cb2644d4f4e68e772dd1e8c63aad4653711f` | Fix line break in bounded read options declaration |
+| `bc75a8b614ccc71d8a805eef37d939698cb1965a` | Bound project file reads and reject binary content by default |
+| `2d9e11b37f9fff7e51ac8517ad94f0116f78d7eb` | Include fixed-width size type for bounded reads |
+| `b917cc0e78c90a3d3f3141418e2aa1920576a65d` | Test file size limits and explicit binary read override |
+| `99be13171901f3899cafcf5fd6ad079c2ac2b125` | Use actual NUL bytes in binary read regression test |
+| `f249ee1a1a1c95354ee8b0098cf078c646eb7357` | Add explicit text override state to native file open workflow |
+| `c126c5b7315527a94afceeabefb33da388039e8d` | Declare explicit text override for file opening |
+| `eae864b98faa27c5a422f84a9806d36a2ca7ce39` | Offer a bounded explicit text override for binary and large files |
+| `98b125753e10f4dbc2dcf494570ba2f316d13219` | Show explicit Open as text action for blocked files |
+| `a40099f760296ef699d8e915fd5a585a954dfda2` | Wire Open as text status action to bounded file override |
+| `5f3b35b0a69a0c8e2abbded466550caef7286733` | Handle full-width Open as text status button hit area |
+| `e7230dbb304e3f29f8487ef06618d8454ac2f353` | Document bounded text reads and explicit binary override |
+| `95b5db61bf950ff3fa2d2cdca17d280da8cfc9ec` | Document bounded reads and explicit text override |
+| `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` | Document file read size and binary content policy |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: previous startup-recovery baseline passed; bounded discovery pending.**
+**Current batch: previous startup-recovery baseline passed; bounded discovery/read changes pending.**
 
-- GitHub Actions run #174 / ID `53167998188` passed Configure, Build and Test for commit `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`, covering startup recovery, exclusive database instance locking, recovery idempotence, FileService NUL handling and active Release assertions.
-- Bounded file discovery, root ignore parsing, UI truncation feedback and the new ignore-rule tests were committed after that green CI head.
-- Workflow lookup for the latest code head `234794e6d21c03504ed55e8e0b6dd590afac1b7c` returned no run. No local build/test was run. These latest changes remain unverified.
+- GitHub Actions run #174 / ID `53167998188` passed Configure, Build and Test for commit `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`.
+- Bounded file discovery, root ignore parsing, UI truncation feedback, bounded file reads, binary rejection and the explicit text override were committed after that green CI head.
+- Workflow lookup for the latest code/documentation head `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` returned no run. No local build/test was run. These latest changes remain unverified.
 
-Run the full CMake build and CTest suite against the latest `main` head when available. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize bounded discovery compile/tests, bounded file reads/binary policy, nested ignore semantics, lazy tree loading, project-scoped persistence, editor dirty-state/recovery, proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
+Run the full CMake build and CTest suite against the latest `main` head when available. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize bounded discovery/read compile/tests, nested ignore semantics, lazy tree loading, project-scoped persistence, editor dirty-state/recovery, proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -488,9 +525,8 @@ Run the full CMake build and CTest suite against the latest `main` head when ava
    - Propagate cancellation to process groups and Incus.
    - Queued/running/cancelled/failed/completed states.
 9. **Bounded file reads and discovery (VERIFY-007 / BUG-020, partial)**
-   - Bounded file reads, binary policy and explicit text override.
    - Nested `.gitignore` support and full Git ignore semantics.
-   - Lazy tree loading; entry/depth bounds and root ignore rules are implemented.
+   - Lazy tree loading; entry/depth bounds, root ignore rules, 1 MiB default read cap and 16 MiB explicit text override are implemented.
 
 **Phase 0 exit criteria remain unmet.** The command gate and descriptor-anchored file operations are significant partial implementations, but project ownership, editor protection, proposal review, process safety, policy completeness and validation remain open.
 
