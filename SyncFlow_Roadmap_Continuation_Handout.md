@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `d71813018150748e72e9dc27d3d171185492cb4c`
+**Latest repository head inspected:** `a8e973b40ba479e8074b295fd345c823626e8f31`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -26,7 +26,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 - Branch: `main`
 - Latest inspected head: `7712c5ab9f2e17de2170a016829fc0cc4119e776`.
 - The schema-v5 project registry, legacy-data adoption and cross-project persistence isolation passed GitHub Actions run ID `53170111663` for commit `a173372c585d175daee7077cef6f5d5043bee655`. The run's Configure, Build and Test steps all completed successfully.
-- The recent-project registry and ordering correction passed GitHub Actions run ID `53170698907` for commit `e4cfcdc17046e3822a5021128f7dde2850d14a39`. The visible dropdown and Escape handling were committed after that run and are awaiting a separate CI result.
+- The recent-project registry and ordering correction passed GitHub Actions run ID `53170698907` for commit `e4cfcdc17046e3822a5021128f7dde2850d14a39`. The visible dropdown, project-menu click handling and Escape dismissal passed GitHub Actions run ID `53170983806` for code commit `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7`. README and security/architecture wording corrections followed.
 - No local build was run. Runtime interaction under X11, actual project switching with multiple directories, Incus cancellation, workspace relinking and the opened-directory relocation race remain unverified.
 
 ## 3. Work implemented in this batch
@@ -352,7 +352,7 @@ Limitations:
 - CI build succeeded but the first v5 test run failed because an older test fixture supplied a project ID that did not match its active project. The fixture and expected persisted ID were corrected; rerun is pending.
 
 
-### 3.13 Native recent-project dropdown and draft-safe navigation — implemented, CI pending
+### 3.13 Native recent-project dropdown and draft-safe navigation — implemented, CI-validated
 
 Changes:
 - `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
@@ -369,9 +369,9 @@ Changes:
 - Updated README, architecture and security documentation.
 
 Limitations:
-- This is a compact cycle-through-recent-roots control, not yet a visible dropdown/list or native directory picker.
-- New roots are still opened through `SYNCFLOW_WORKSPACE`; explicit project open/reopen UI, trust state, project overview and workspace relinking remain outstanding.
-- UI interaction and the current code head are awaiting the latest CI run; no local build was run.
+- The dropdown lists registered roots but does not yet support scrolling/paging when the registry grows beyond the visible rows.
+- New roots are still opened through `SYNCFLOW_WORKSPACE`; native directory selection, explicit open/reopen, trust state, project overview and workspace relinking remain outstanding.
+- CI validates compilation and core tests; interactive X11 behavior has not been manually exercised. No local build was run.
 
 
 ## 4. Commits created in this batch
@@ -405,16 +405,21 @@ Verified project persistence and recent-project switching commits:
 - `9d9c1e9c668e452a4ef62a93971e15fbbb3e442f` — update architecture documentation.
 - `b6eaadd538ddb94a442bcad7e5bb03fcadf64248` — update project-switching security documentation.
 - `d71813018150748e72e9dc27d3d171185492cb4c` — add Escape dismissal.
+- `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7` — correct project-menu hit testing; dropdown code CI passed.
+- `ba2eb64674d3b2262c546d6b308bfd7c57bb990c` — correct architecture status for the visible dropdown.
+- `32233e2e69aca255a5025d4bf5c48d8d998ff425` — normalize security document paragraph breaks.
+- `a8e973b40ba479e8074b295fd345c823626e8f31` — record recent-project dropdown CI validation in README.
+
 
 
 ## 5. Validation state
 
-**Project persistence and recent-project ordering are CI-validated; the visible dropdown UI is pending validation.**
+**Project persistence, recent-project ordering and dropdown UI compile/core-test validation are green. Manual X11 interaction remains unverified.**
 
 - GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
 - GitHub Actions run ID `53170548155` failed Test (Build passed) for `7712c5ab9f2e17de2170a016829fc0cc4119e776`. The recency-order test exposed one-second timestamp ties in `ensureProject()`.
 - Commit `e4cfcdc17046e3822a5021128f7dde2850d14a39` made project `last_opened_at` values monotonic. GitHub Actions run ID `53170698907` passed Configure, Build and Test for that commit.
-- The visible dropdown, project-menu click handling, Escape dismissal and related docs were added after the green run. No CI result is yet available for `d71813018150748e72e9dc27d3d171185492cb4c`.
+- GitHub Actions run ID `53170873137` failed Build for the first Escape/menu hit-test placement because click-only variables were accidentally inserted into the draw method. Commit `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7` moved hit testing into the click handler. GitHub Actions run ID `53170983806` then passed Configure, Build and Test for that code head.
 - No local build/test was run.
 
 ## 6. Remaining roadmap — completed items removed
@@ -437,7 +442,7 @@ Verified project persistence and recent-project switching commits:
    - Add backup/restore and interrupted-upgrade recovery after the migration model stabilizes.
 4. **Project-scoped persistence (BUG-006, partial)**
    - Stable project IDs/registry, legacy chat migration, and isolation for groups, chats, drafts, messages, runs, timelines and command approvals are implemented.
-   - Native project picker/recent projects and workspace relinking.
+   - Native recent-project dropdown is implemented; native directory picker, explicit open/reopen and workspace relinking remain outstanding.
    - Scope app settings, editor state, tasks and context to project identity.
 5. **Unsaved editor protection (BUG-007, partial)**
    - Dirty state and saved revision tracking plus Save/Discard/Cancel guards on file open and window close are implemented.
@@ -462,7 +467,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project cycling is implemented; finish a visible project picker, native folder open/reopen, trust state and project overview.
+1. Recent-project dropdown is implemented; finish native folder open/reopen, trust state and project overview.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
@@ -532,7 +537,7 @@ Verified project persistence and recent-project switching commits:
 - BUG-013: message content is truncated without expansion.
 - BUG-014: no streaming assistant response.
 - BUG-015: editor clipboard shortcuts are missing.
-- BUG-016: recent-project cycling is implemented; no visible project list/dropdown, native folder picker, trust state or workspace relinking yet.
+- BUG-016: visible recent-project dropdown is implemented; native folder picker, project trust state, overview and workspace relinking remain outstanding.
 - BUG-017: workspace layout and key preferences are not persisted.
 - BUG-018: chat/group lifecycle operations are incomplete.
 - BUG-019: failed LLM worker startup can leave a saved user message without retry state.
@@ -581,7 +586,7 @@ Verified project persistence and recent-project switching commits:
 > Continue implementation-first until the full roadmap is implemented. Do not stop at planning, and do not let unavailable CI or test infrastructure block safe progress. Use engineering judgment for routine decisions, add focused regression tests, inspect failure paths and security implications, and never claim an unrun test or unobserved CI result passed. Work directly on `main`; do not create branches or PRs unless explicitly requested.
 >
 > Current focus:
-> 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. The prior run `53170698907` passed the monotonic recency fix; the dropdown/Escape commits need their own validation.
+> 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. Run `53170698907` passed the monotonic recency fix, and run `53170983806` passed the dropdown/Escape code head. Next, implement native directory selection/open/reopen and workspace relinking.
 > 2. Finish the project experience: extend the visible recent-project dropdown with native directory selection/open/reopen, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
 > 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; durable multi-proposal review queue with file hashes and stale approval checks; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence.
 > 4. Continue Phases 1–6 in dependency order, including provider adapters, context engine, editor intelligence, sandbox/Git broker, module permissions, accessibility/localization, packaging and release validation.
