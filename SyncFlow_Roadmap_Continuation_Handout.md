@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `a8e973b40ba479e8074b295fd345c823626e8f31`
+**Latest repository head inspected:** `4baf7456627209dccd2ef3628d323335d9246813`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -352,13 +352,14 @@ Limitations:
 - CI build succeeded but the first v5 test run failed because an older test fixture supplied a project ID that did not match its active project. The fixture and expected persisted ID were corrected; rerun is pending.
 
 
-### 3.13 Native recent-project dropdown and draft-safe navigation — implemented, CI-validated
+### 3.13 Native recent-project dropdown and path entry — implemented, dropdown CI-validated
 
 Changes:
 - `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
   - Added `listProjects()`, returning registered project display names and canonical roots ordered by most recent use.
 - `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part02.inc`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
-  - The global bar now identifies the active project and clicking the project label opens a recent-project dropdown with project names and canonical paths; Escape closes it.
+  - The global bar identifies the active project and opens a recent-project dropdown with project names and canonical paths; Escape closes it.
+  - The dropdown includes an absolute project-folder path input so users can open a new existing directory without restarting with `SYNCFLOW_WORKSPACE`.
   - Project switching refuses to proceed while a model request, command approval or file proposal is active.
   - A dirty editor prompts Save/Discard/Cancel before switching.
   - The current chat draft is saved before switching; a failed draft persistence operation now blocks chat navigation, group/chat creation and project switching instead of silently dropping the draft.
@@ -370,8 +371,8 @@ Changes:
 
 Limitations:
 - The dropdown lists registered roots but does not yet support scrolling/paging when the registry grows beyond the visible rows.
-- New roots are still opened through `SYNCFLOW_WORKSPACE`; native directory selection, explicit open/reopen, trust state, project overview and workspace relinking remain outstanding.
-- CI validates compilation and core tests; interactive X11 behavior has not been manually exercised. No local build was run.
+- New roots can be entered as absolute paths; a graphical directory browser, trust state, project overview and workspace relinking remain outstanding.
+- Dropdown UI passed CI in run `53170983806` for `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7`. The subsequent path-input and Escape-focus refinements are newer and have not yet been validated by CI. Interactive X11 behavior has not been manually exercised; no local build was run.
 
 
 ## 4. Commits created in this batch
@@ -409,6 +410,17 @@ Verified project persistence and recent-project switching commits:
 - `ba2eb64674d3b2262c546d6b308bfd7c57bb990c` — correct architecture status for the visible dropdown.
 - `32233e2e69aca255a5025d4bf5c48d8d998ff425` — normalize security document paragraph breaks.
 - `a8e973b40ba479e8074b295fd345c823626e8f31` — record recent-project dropdown CI validation in README.
+- `9323c60a538f9c30914c079b0671a043bb623210` — add project-root path input.
+- `f60fd79712444614188b64ecbf751c64d8f5de7e` — render path entry in the project dropdown.
+- `c25ae0ddf33da27386556c70c84bb72ee3af2ce7` — route keyboard/pointer input to the path field.
+- `b1ad46db760b98bd51cfd9abe65cca66c9b53188` — wire path entry and safe menu dismissal.
+- `97f5f7877bbc8e30a7637c6d3a8e31fb7181e08d` — reset path-entry focus when closing the menu.
+- `1b2d212d8c19981f7c15a6766560a45aca3ad742` — close path-entry focus on Escape.
+- `e59e214f2d62d269617c10c1d37bec5231da0601` — document path-based project opening in README.
+- `4ca6db9a5d0883e497b21aea36246a4b56ffc73f` — document path-based project opening in architecture.
+- `062b9b80dfa59c9bad4d1e469f2e74a80aa7372f` — document path-based project opening in security guidance.
+- `4baf7456627209dccd2ef3628d323335d9246813` — allow Escape to dismiss the menu while path input is focused.
+
 
 
 
@@ -586,8 +598,8 @@ Verified project persistence and recent-project switching commits:
 > Continue implementation-first until the full roadmap is implemented. Do not stop at planning, and do not let unavailable CI or test infrastructure block safe progress. Use engineering judgment for routine decisions, add focused regression tests, inspect failure paths and security implications, and never claim an unrun test or unobserved CI result passed. Work directly on `main`; do not create branches or PRs unless explicitly requested.
 >
 > Current focus:
-> 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. Run `53170698907` passed the monotonic recency fix, and run `53170983806` passed the dropdown/Escape code head. Next, implement native directory selection/open/reopen and workspace relinking.
-> 2. Finish the project experience: extend the visible recent-project dropdown with native directory selection/open/reopen, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
+> 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. Run `53170698907` passed the monotonic recency fix, and run `53170983806` passed the dropdown/Escape code head. Next, validate the absolute-path input and implement a graphical directory browser, workspace relinking and project trust/overview.
+> 2. Finish the project experience: validate the dropdown's absolute-path input, add a graphical directory browser, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
 > 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; durable multi-proposal review queue with file hashes and stale approval checks; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence.
 > 4. Continue Phases 1–6 in dependency order, including provider adapters, context engine, editor intelligence, sandbox/Git broker, module permissions, accessibility/localization, packaging and release validation.
 >
