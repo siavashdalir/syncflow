@@ -36,7 +36,22 @@ bool MainWindow::initialize() {
     // Let the window manager assign focus after mapping; forcing focus here can
     // raise BadMatch because the new window is not yet viewable.
     XMapWindow(display_,window_);
-    std::string dbErr;if(!store_.open(databasePath(),&dbErr)){status_="Database error: "+dbErr;}
+    std::string dbErr;
+    std::string recoveryNotice;
+    if (!store_.open(databasePath(), &dbErr)) {
+        status_ = "Database error: " + dbErr;
+    } else {
+        RecoverySummary recovered;
+        std::string recoveryError;
+        if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
+            recoveryNotice = " | Recovery error: " + recoveryError;
+        } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults) {
+            recoveryNotice = " | Recovered " + std::to_string(recovered.interruptedRuns) +
+                " interrupted run(s), cancelled " + std::to_string(recovered.cancelledApprovals) +
+                " stale approval(s), marked " + std::to_string(recovered.unknownCommandResults) +
+                " command result(s) unknown.";
+        }
+    }
     std::string root;const char* env=std::getenv("SYNCFLOW_WORKSPACE");if(env&&*env)root=env;else{std::error_code ec;root=fs::current_path(ec).string();if(root.empty())root=std::getenv("HOME")?std::getenv("HOME"):".";}
     std::string e;files_.setWorkspaceRoot(root,&e);fileList_=files_.listFiles();
     groups_=store_.loadGroups();if(groups_.empty()){ChatGroup g;g.id=makeId("group");g.name="Getting started";g.expanded=true;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="First conversation";g.chats.push_back(c);groups_.push_back(g);store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);}
@@ -45,7 +60,7 @@ bool MainWindow::initialize() {
     editor_.setText("// Open a project file from the Files pane to begin.\n", "cpp");
     canvas_=std::make_unique<ui::Canvas>(window_,width_,height_);
     surface_=canvas_->add<WorkspaceSurface>(this);surface_->setBounds(width_,height_);surface_->r={0,0,width_,height_};for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)surface_->setComposerText(c.draft);
-    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable");
+    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice;
     canvas_->invalidate_all();return true;
 }
 
