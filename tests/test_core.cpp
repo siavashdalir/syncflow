@@ -148,6 +148,40 @@ int main() {
 
     FileService files(temp);
     std::string error;
+
+    const auto listingRoot = temp / "listing";
+    fs::create_directories(listingRoot / "build");
+    fs::create_directories(listingRoot / "node_modules");
+    fs::create_directories(listingRoot / "private");
+    fs::create_directories(listingRoot / "sub");
+    { std::ofstream f(listingRoot / ".gitignore"); f << "ignored.txt\\nbuild/\\n!build/keep.cpp\\n"; }
+    { std::ofstream f(listingRoot / ".syncflowignore"); f << "private/\\n*.tmp\\n"; }
+    { std::ofstream f(listingRoot / "keep.txt"); f << "keep"; }
+    { std::ofstream f(listingRoot / "ignored.txt"); f << "ignored"; }
+    { std::ofstream f(listingRoot / "build" / "keep.cpp"); f << "keep"; }
+    { std::ofstream f(listingRoot / "build" / "ignored.cpp"); f << "ignored"; }
+    { std::ofstream f(listingRoot / "node_modules" / "package.js"); f << "ignored"; }
+    { std::ofstream f(listingRoot / "private" / "secret.txt"); f << "ignored"; }
+    { std::ofstream f(listingRoot / "scratch.tmp"); f << "ignored"; }
+    { std::ofstream f(listingRoot / "sub" / "nested.txt"); f << "nested"; }
+    FileService listing(listingRoot);
+    bool listingTruncated = false;
+    const auto listedFiles = listing.listFiles(&error, &listingTruncated);
+    auto listed = [&](const std::string& path) {
+        return std::find(listedFiles.begin(), listedFiles.end(), path) != listedFiles.end();
+    };
+    assert(!listingTruncated);
+    assert(listed("keep.txt") && listed("sub/nested.txt"));
+    assert(listed("build/keep.cpp"));
+    assert(!listed("ignored.txt") && !listed("build/ignored.cpp"));
+    assert(!listed("node_modules/package.js") && !listed("private/secret.txt"));
+    assert(!listed("scratch.tmp"));
+    const auto limitedFiles = listing.listFiles(nullptr, &listingTruncated, 1, 32);
+    assert(listingTruncated && limitedFiles.size() <= 1);
+    const auto shallowFiles = listing.listFiles(nullptr, &listingTruncated, 10000, 0);
+    assert(listingTruncated);
+    assert(std::find(shallowFiles.begin(), shallowFiles.end(), "sub/nested.txt") == shallowFiles.end());
+
     auto contents = files.readFile("a.txt", &error);
     assert(contents && *contents == "safe");
     assert(!files.readFile("../etc/passwd", &error));
