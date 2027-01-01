@@ -70,14 +70,14 @@ bool MainWindow::initialize() {
         }
     }
     std::string root;const char* env=std::getenv("SYNCFLOW_WORKSPACE");if(env&&*env)root=env;else{std::error_code ec;root=fs::current_path(ec).string();if(root.empty())root=std::getenv("HOME")?std::getenv("HOME"):".";}
-    std::string e;files_.setWorkspaceRoot(root,&e);fileList_=files_.listFiles();
+    std::string e;files_.setWorkspaceRoot(root,&e);refreshFileList();
     groups_=store_.loadGroups();if(groups_.empty()){ChatGroup g;g.id=makeId("group");g.name="Getting started";g.expanded=true;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="First conversation";g.chats.push_back(c);groups_.push_back(g);store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);}
     activeGroupId_=groups_.front().id;if(!groups_.front().chats.empty())activeChatId_=groups_.front().chats.front().id;
     for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){attachedFiles_=c.attachedFiles;break;}
     editor_.setText("// Open a project file from the Files pane to begin.\n", "cpp");
     canvas_=std::make_unique<ui::Canvas>(window_,width_,height_);
     surface_=canvas_->add<WorkspaceSurface>(this);surface_->setBounds(width_,height_);surface_->r={0,0,width_,height_};for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)surface_->setComposerText(c.draft);
-    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice;
+    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");
     canvas_->invalidate_all();return true;
 }
 
@@ -296,8 +296,9 @@ void MainWindow::handleLlmEvents() {
     }
 }
 
+void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
 void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {status_="Saved "+activeFile_;fileList_=files_.listFiles();}canvas_->invalidate_all();}
-void MainWindow::openFile(const std::string&p){std::string error;auto data=files_.readFile(p,&error);if(!data){status_="Open failed: "+error;return;}activeFile_=p;fileList_=files_.listFiles();editor_.setText(*data,languageFor(p));editorScrollLine_=0;status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";canvas_->invalidate_all();}
+void MainWindow::openFile(const std::string&p){std::string error;auto data=files_.readFile(p,&error);if(!data){status_="Open failed: "+error;return;}activeFile_=p;fileList_=files_.listFiles();editor_.setText(*data,languageFor(p));editorScrollLine_=0;status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";canvas_->invalidate_all();}
 void MainWindow::selectChat(const std::string&g,const std::string&c){saveDraft();activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
 void MainWindow::createGroup(){ChatGroup g;g.id=makeId("group");g.name="New task group";g.expanded=true;for(auto&x:groups_)x.expanded=false;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="New conversation";g.chats.push_back(c);groups_.push_back(g);activeGroupId_=g.id;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);canvas_->invalidate_all();}
 void MainWindow::createChat(const std::string&g){auto it=std::find_if(groups_.begin(),groups_.end(),[&](const auto&v){return v.id==g;});if(it==groups_.end())return;Chat c;c.id=makeId("chat");c.groupId=g;c.title="New conversation";it->chats.insert(it->chats.begin(),c);it->expanded=true;activeGroupId_=g;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveChat(c,nullptr);store_.saveGroup(*it,nullptr);canvas_->invalidate_all();}
