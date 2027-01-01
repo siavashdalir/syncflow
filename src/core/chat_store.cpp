@@ -404,11 +404,14 @@ bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) 
     }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "Append run event transaction failed: "); return false; }
-    Statement last(db_, "SELECT COALESCE(MAX(sequence),-1) FROM run_events WHERE run_id=?");
-    if (!last.ok() || !last.text(1, event.runId) || sqlite3_step(last.p) != SQLITE_ROW) {
-        err(error, db_, "Read run event sequence failed: "); return false;
+    std::int64_t expectedSequence = 0;
+    {
+        Statement last(db_, "SELECT COALESCE(MAX(sequence),-1) FROM run_events WHERE run_id=?");
+        if (!last.ok() || !last.text(1, event.runId) || sqlite3_step(last.p) != SQLITE_ROW) {
+            err(error, db_, "Read run event sequence failed: "); return false;
+        }
+        expectedSequence = sqlite3_column_int64(last.p, 0) + 1;
     }
-    const std::int64_t expectedSequence = sqlite3_column_int64(last.p, 0) + 1;
     if (event.sequence != expectedSequence) {
         if (error) *error = "Run event sequence must append at the next expected position.";
         return false;
