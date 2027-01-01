@@ -162,6 +162,53 @@ int main() {
     assert(groups.front().chats.front().attachedFiles.size() == 2);
     assert(groups.front().chats.front().messages.size() == 1);
     assert(groups.front().chats.front().messages.front().text == "inspect this file");
+
+    AgentRunRecord run;
+    run.id = "run-1";
+    run.chatId = chat.id;
+    run.projectId = "project-1";
+    run.modelAlias = "hydrogen";
+    run.startedAt = 100;
+    assert(store.createRun(run, &error));
+    RunEventRecord event;
+    event.runId = run.id;
+    event.sequence = 1;
+    event.eventType = "assistant_progress";
+    event.payload = "Working";
+    event.createdAt = 101;
+    assert(store.appendRunEvent(event, &error));
+    event.sequence = 0;
+    event.eventType = "run_started";
+    event.payload = "{}";
+    assert(store.appendRunEvent(event, &error));
+    assert(!store.appendRunEvent(event, &error)); // Sequence numbers are unique per run.
+    auto events = store.loadRunEvents(run.id, &error);
+    assert(events.size() == 2);
+    assert(events[0].sequence == 0 && events[0].eventType == "run_started");
+    assert(events[1].sequence == 1 && events[1].payload == "Working");
+
+    CommandApprovalRecord approval;
+    approval.id = "approval-1";
+    approval.runId = run.id;
+    approval.commandId = 7;
+    approval.program = "cmake";
+    approval.argumentsJson = "[\"--build\",\"build\"]";
+    approval.workingDirectory = "/workspace";
+    approval.sandboxProfile = "build-test";
+    approval.requestedAt = 102;
+    assert(store.createCommandApproval(approval, &error));
+    auto approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 1);
+    assert(approvals.front().decision == "pending");
+    assert(approvals.front().program == "cmake");
+    assert(approvals.front().argumentsJson == "[\"--build\",\"build\"]");
+    assert(store.resolveCommandApproval(approval.id, "allowed", 103, &error));
+    assert(!store.resolveCommandApproval(approval.id, "denied", 104, &error));
+    approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 1 && approvals.front().decision == "allowed");
+    assert(approvals.front().decidedAt == 103);
+    assert(store.updateRun(run.id, "completed", 104, "", &error));
+    assert(!store.updateRun(run.id, "unknown", 105, "", &error));
     store.close();
 
     // Force attachment writes to fail and verify that the parent row changes roll back.
