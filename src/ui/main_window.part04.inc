@@ -4,7 +4,14 @@
 
 MainWindow::MainWindow() : llm_(&files_, &sandbox_) {}
 MainWindow::~MainWindow() {
-    running_=false; llm_.cancel();
+    running_=false;
+    llm_.cancel();
+    if (hasPendingCommand_ && !pendingApprovalId_.empty()) {
+        store_.resolveCommandApproval(pendingApprovalId_, "cancelled", (std::int64_t)time(nullptr), nullptr);
+    }
+    if (llmBusy_ && !pendingRunId_.empty()) {
+        store_.updateRun(pendingRunId_, "cancelled", (std::int64_t)time(nullptr), "Application is closing.", nullptr);
+    }
     if(inputContext_){XDestroyIC(inputContext_);inputContext_=nullptr;}
     if(inputMethod_){XCloseIM(inputMethod_);inputMethod_=nullptr;}
     surface_=nullptr;canvas_.reset();
@@ -67,24 +74,192 @@ void MainWindow::handleEvent(XEvent& e) {
 
 void MainWindow::saveDraft(){if(!draftDirty_)return;for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){c.attachedFiles=attachedFiles_;store_.saveDraft(c.id,c.draft,c.attachedFiles,nullptr);store_.saveChat(c,nullptr);}draftDirty_=false;}
 
-void MainWindow::sendPrompt(){if(llmBusy_){status_="A model request is already running.";canvas_->invalidate_all();return;}Chat* chat=nullptr;for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)chat=&c;if(!chat)return;std::string prompt=chat->draft;if(prompt.empty())return;ChatMessage msg;msg.role="user";msg.text=prompt;msg.attachedFiles=attachedFiles_;msg.createdAt=(long long)time(nullptr);chat->messages.push_back(msg);store_.appendMessage(chat->id,msg,nullptr);chat->draft.clear();chat->attachedFiles=attachedFiles_;if(surface_)surface_->clearComposer();store_.saveDraft(chat->id,"",attachedFiles_,nullptr);draftDirty_=false;
-    std::string err;pendingChatId_=chat->id;auto history=chat->messages;if(!history.empty())history.pop_back();if(!llm_.sendMessage(prompt,history,attachedFiles_,modelAlias_,thinkLevel_,&err)){status_=err;return;}llmBusy_=true;status_="Waiting for model response…";canvas_->invalidate_all();
+void MainWindow::sendPrompt() {
+    if (llmBusy_) { status_ = "A model request is already running."; canvas_->invalidate_all(); return; }
+    Chat* chat = nullptr;
+    for (auto& group : groups_) for (auto& item : group.chats) if (item.id == activeChatId_) chat = &item;
+    if (!chat) return;
+    const std::string prompt = chat->draft;
+    if (prompt.empty()) return;
+
+    ChatMessage message;
+    message.role = "user";
+    message.text = prompt;
+    message.attachedFiles = attachedFiles_;
+    message.createdAt = (std::int64_t)time(nullptr);
+    chat->messages.push_back(message);
+    store_.appendMessage(chat->id, message, nullptr);
+    chat->draft.clear();
+    chat->attachedFiles = attachedFiles_;
+    if (surface_) surface_->clearComposer();
+    store_.saveDraft(chat->id, "", attachedFiles_, nullptr);
+    draftDirty_ = false;
+
+    pendingChatId_ = chat->id;
+    pendingRunId_ = makeId("run");
+    pendingApprovalId_.clear();
+    runEventSequence_ = 0;
+    AgentRunRecord run;
+    run.id = pendingRunId_;
+    run.chatId = chat->id;
+    run.modelAlias = modelAlias_;
+    run.status = "queued";
+    run.startedAt = (std::int64_t)time(nullptr);
+    std::string persistenceError;
+    if (!store_.createRun(run, &persistenceError)) {
+        status_ = "Cannot start agent run: durable run storage failed: " + persistenceError;
+        canvas_->invalidate_all();
+        return;
+    }
+    if (!recordRunEvent("run_started", modelAlias_)) {
+        store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr),
+                         "Could not persist run start event.", nullptr);
+        canvas_->invalidate_all();
+        return;
+    }
+    if (!store_.updateRun(pendingRunId_, "running", 0, "", &persistenceError)) {
+        recordRunEvent("run_start_failed", persistenceError);
+        status_ = "Cannot start agent run: " + persistenceError;
+        canvas_->invalidate_all();
+        return;
+    }
+
+    auto history = chat->messages;
+    if (!history.empty()) history.pop_back();
+    if (!llm_.sendMessage(prompt, history, attachedFiles_, modelAlias_, thinkLevel_, &persistenceError)) {
+        store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), persistenceError, nullptr);
+        recordRunEvent("run_failed", persistenceError);
+        status_ = persistenceError;
+        canvas_->invalidate_all();
+        return;
+    }
+    llmBusy_ = true;
+    status_ = "Waiting for model response…";
+    canvas_->invalidate_all();
 }
 
-void MainWindow::handleLlmEvents(){for(auto&e:llm_.drainEvents()){if(e.type==LlmEventType::Progress){status_=e.text;if(e.text=="Request cancelled.")llmBusy_=false;}else if(e.type==LlmEventType::Error){status_="LLM: "+e.text;llmBusy_=false;}else if(e.type==LlmEventType::WriteProposal){pendingPath_=e.path;pendingContent_=e.content;pendingOldContent_=e.oldContent;pendingReason_=e.reason;hasPendingWrite_=true;status_="AI proposed a write to "+e.path+". Click Approve in the status area.";}else if(e.type==LlmEventType::CommandApproval){pendingCommandId_=e.commandId;pendingCommandText_=e.text;pendingCommandProgram_=e.program;pendingCommandArgs_=e.arguments;hasPendingCommand_=true;status_=e.text+" — inspect and approve or reject in the status bar.";}else if(e.type==LlmEventType::Response){Chat* chat=nullptr;for(auto&g:groups_)for(auto&c:g.chats)if(c.id==pendingChatId_)chat=&c;if(chat){ChatMessage msg;msg.role="ai";msg.text=e.text;msg.toolCalls=e.toolCalls;msg.changedFiles=e.changedFiles;msg.createdAt=(long long)time(nullptr);chat->messages.push_back(msg);store_.appendMessage(chat->id,msg,nullptr);}status_="Model response received.";llmBusy_=false;}if(canvas_)canvas_->invalidate_all();}}
+bool MainWindow::recordRunEvent(const std::string& eventType, const std::string& payload) {
+    if (pendingRunId_.empty()) return false;
+    RunEventRecord event;
+    event.runId = pendingRunId_;
+    event.sequence = runEventSequence_;
+    event.eventType = eventType;
+    event.payload = payload;
+    event.createdAt = (std::int64_t)time(nullptr);
+    std::string error;
+    if (!store_.appendRunEvent(event, &error)) {
+        status_ = "Run history persistence failed: " + error;
+        return false;
+    }
+    ++runEventSequence_;
+    return true;
+}
+
+void MainWindow::handleLlmEvents() {
+    for (auto& event : llm_.drainEvents()) {
+        if (event.type == LlmEventType::Progress) {
+            recordRunEvent("progress", event.text);
+            status_ = event.text;
+            if (event.text == "Request cancelled.") {
+                store_.updateRun(pendingRunId_, "cancelled", (std::int64_t)time(nullptr), event.text, nullptr);
+                recordRunEvent("run_cancelled", event.text);
+                llmBusy_ = false;
+            }
+        } else if (event.type == LlmEventType::Error) {
+            recordRunEvent("run_error", event.text);
+            store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), event.text, nullptr);
+            status_ = "LLM: " + event.text;
+            llmBusy_ = false;
+        } else if (event.type == LlmEventType::WriteProposal) {
+            recordRunEvent("write_proposal_requested", event.path + "\n" + event.reason);
+            pendingPath_ = event.path;
+            pendingContent_ = event.content;
+            pendingOldContent_ = event.oldContent;
+            pendingReason_ = event.reason;
+            hasPendingWrite_ = true;
+            status_ = "AI proposed a write to " + event.path + ". Click Approve in the status area.";
+        } else if (event.type == LlmEventType::CommandApproval) {
+            CommandApprovalRecord approval;
+            approval.id = makeId("approval");
+            approval.runId = pendingRunId_;
+            approval.commandId = event.commandId;
+            approval.program = event.program;
+            approval.argumentsJson = jsonStringArray(event.arguments);
+            approval.workingDirectory = files_.workspaceRoot().string();
+            approval.sandboxProfile = sandbox_.backendName();
+            approval.requestedAt = (std::int64_t)time(nullptr);
+            std::string persistenceError;
+            if (!store_.createCommandApproval(approval, &persistenceError)) {
+                llm_.resolveCommandApproval(event.commandId, false);
+                recordRunEvent("command_approval_persistence_failed", persistenceError);
+                status_ = "Command denied because its approval record could not be persisted: " + persistenceError;
+            } else {
+                pendingApprovalId_ = approval.id;
+                pendingCommandId_ = event.commandId;
+                pendingCommandText_ = event.text;
+                pendingCommandProgram_ = event.program;
+                pendingCommandArgs_ = event.arguments;
+                hasPendingCommand_ = true;
+                recordRunEvent("command_approval_requested", approval.id + " " + event.text);
+                status_ = event.text + " — inspect and approve or reject in the status bar.";
+            }
+        } else if (event.type == LlmEventType::Response) {
+            Chat* chat = nullptr;
+            for (auto& group : groups_) for (auto& item : group.chats) if (item.id == pendingChatId_) chat = &item;
+            if (chat) {
+                ChatMessage message;
+                message.role = "ai";
+                message.text = event.text;
+                message.toolCalls = event.toolCalls;
+                message.changedFiles = event.changedFiles;
+                message.createdAt = (std::int64_t)time(nullptr);
+                chat->messages.push_back(message);
+                store_.appendMessage(chat->id, message, nullptr);
+            }
+            recordRunEvent("assistant_response", event.text);
+            store_.updateRun(pendingRunId_, "completed", (std::int64_t)time(nullptr), "", nullptr);
+            recordRunEvent("run_completed", "");
+            status_ = "Model response received.";
+            llmBusy_ = false;
+        }
+        if (canvas_) canvas_->invalidate_all();
+    }
+}
 
 void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {status_="Saved "+activeFile_;fileList_=files_.listFiles();}canvas_->invalidate_all();}
 void MainWindow::openFile(const std::string&p){std::string error;auto data=files_.readFile(p,&error);if(!data){status_="Open failed: "+error;return;}activeFile_=p;fileList_=files_.listFiles();editor_.setText(*data,languageFor(p));editorScrollLine_=0;status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";canvas_->invalidate_all();}
 void MainWindow::selectChat(const std::string&g,const std::string&c){saveDraft();activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
 void MainWindow::createGroup(){ChatGroup g;g.id=makeId("group");g.name="New task group";g.expanded=true;for(auto&x:groups_)x.expanded=false;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="New conversation";g.chats.push_back(c);groups_.push_back(g);activeGroupId_=g.id;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);canvas_->invalidate_all();}
 void MainWindow::createChat(const std::string&g){auto it=std::find_if(groups_.begin(),groups_.end(),[&](const auto&v){return v.id==g;});if(it==groups_.end())return;Chat c;c.id=makeId("chat");c.groupId=g;c.title="New conversation";it->chats.insert(it->chats.begin(),c);it->expanded=true;activeGroupId_=g;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveChat(c,nullptr);store_.saveGroup(*it,nullptr);canvas_->invalidate_all();}
-void MainWindow::approveCommand(bool yes){
- if(!hasPendingCommand_||pendingCommandId_<0)return;
- const int id=pendingCommandId_;
- const bool accepted=llm_.resolveCommandApproval(id,yes);
- status_=accepted?(yes?"Command approved; executing in sandbox.":"Command rejected; model will be informed."):"Command approval is no longer pending.";
- hasPendingCommand_=false;pendingCommandId_=-1;pendingCommandText_.clear();pendingCommandProgram_.clear();pendingCommandArgs_.clear();
- if(canvas_)canvas_->invalidate_all();
+void MainWindow::approveCommand(bool yes) {
+    if (!hasPendingCommand_ || pendingCommandId_ < 0 || pendingApprovalId_.empty()) return;
+    const int commandId = pendingCommandId_;
+    const std::string approvalId = pendingApprovalId_;
+    const std::string decision = yes ? "allowed" : "denied";
+    std::string persistenceError;
+    const bool accepted = llm_.resolveCommandApproval(commandId, yes, [&] {
+        return store_.resolveCommandApproval(approvalId, decision,
+                                             (std::int64_t)time(nullptr), &persistenceError);
+    });
+    if (!accepted && !persistenceError.empty()) {
+        // Fail closed: if the durable decision cannot be recorded, release the
+        // worker only with a denial so the command cannot execute.
+        llm_.resolveCommandApproval(commandId, false);
+        status_ = "Command denied because its decision could not be persisted: " + persistenceError;
+        recordRunEvent("command_approval_persistence_failed", persistenceError);
+    } else if (accepted) {
+        recordRunEvent("command_approval_decided", approvalId + " " + decision);
+        status_ = yes ? "Command approved; executing in sandbox." : "Command rejected; model will be informed.";
+    } else {
+        status_ = "Command approval is no longer pending.";
+    }
+    hasPendingCommand_ = false;
+    pendingCommandId_ = -1;
+    pendingApprovalId_.clear();
+    pendingCommandText_.clear();
+    pendingCommandProgram_.clear();
+    pendingCommandArgs_.clear();
+    if (canvas_) canvas_->invalidate_all();
 }
 void MainWindow::approveWrite(bool yes){
  if(!hasPendingWrite_)return;
