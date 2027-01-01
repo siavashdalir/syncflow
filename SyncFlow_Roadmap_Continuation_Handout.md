@@ -447,6 +447,33 @@ Limitations:
 - Project trust state, workspace relinking and project overview remain outstanding.
 
 
+### 3.17 Explicit project trust and agent-tool gate — implemented, CI-validated
+
+Changes:
+- `src/core/chat_store.cpp`, `include/syncflow/core/chat_store.hpp`
+  - Schema v8 adds persisted `projects.trust_state`.
+  - Existing project rows migrate as trusted to preserve current workflows.
+  - Newly registered project roots are untrusted by default; the legacy default-project adoption path remains trusted.
+  - Added active-project trust read/update APIs.
+- `include/syncflow/core/llm_client.hpp`, `src/core/llm_client.cpp`
+  - LLM requests omit project tool declarations while the active project is untrusted.
+  - The worker independently rejects any unexpected function call while untrusted; the gate covers read, proposed-write and command tools.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part02.inc`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
+  - Active trust state is loaded on startup/project switch and cached for rendering.
+  - Global bar labels untrusted projects; status bar exposes an explicit **Trust project** action.
+  - Chat-only model requests remain available before trust; project tools are enabled only after the user trusts the active root.
+- `tests/test_core.cpp`
+  - Tests legacy/default trust, new project untrusted defaults, explicit trust persistence and project switching.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- Trust is a binary project-wide decision; there are no granular read-only/write/command permissions or a detailed trust-review dialog.
+- The UI currently exposes Trust but not Revoke trust, although the persistence API supports setting the project back to untrusted.
+- Existing projects are migrated as trusted for compatibility; users should review their project roots before enabling agent tools.
+- GitHub Actions run ID `53174474436` passed Configure, Build and Test for the schema-v8 trust implementation.
+- Manual X11 interaction and runtime attempts to force unexpected tool calls in an untrusted project were not performed.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -558,6 +585,28 @@ Verified project persistence and recent-project switching commits:
 - `fe0617f5a5a166e39254ceb5015f08d4d9175942` — record latest proposal preview and CAS validation state.
 - `c7740651b6fd2beb6e60405d0bbc21650ca1553c` — update handout with compare-before-write hardening.
 - `751be14d5ea1a1d27c0aef2482b29aec3e589cda` — record successful compare-before-write CI validation.
+
+- `c5d3ba3fe8a1ad3e54d3cda6f81bf1cd175cd794` — expose project trust state APIs.
+- `3c80fd9e55323a5a86c78a46dc6550ca35ff76c8` — add schema v8 project trust state and default new roots to untrusted.
+- `649447f25840cca65adea732920397b5819a7b45` — add trust gate to LLM tool execution API.
+- `f2bb56b76aae832752235a779c797f6cf8d18c51` — pass project trust state to LLM and disable tools for untrusted roots.
+- `27ccaaab304570ba283d98ffdd8ee952b1a413a8` — wrap all tool dispatch in the explicit trust gate.
+- `6834f2cfbd9af051f1607dca01f7c9c7a33f44e6` — cache active project trust state.
+- `b564401594859a2c0b7cb3d544e262b6d5659499` — display untrusted project state in global bar.
+- `8d2d99ef208cba964b695511b56f493d55cacdae` — use supported accent token for trust indicator.
+- `109a7ecf910df4171f47ea8ac924681c223f4d5b` — show explicit Trust project action.
+- `6346a18bb64107efd464d2b3d9755cfef8879773` — wire trust confirmation action.
+- `2b45ded0a6cfd0e015505602792c689e98b8ebf1` — load/cache trust before project use and LLM requests.
+- `2df1e3fd0b2ca3316b0e50e61da4c41f7a6beeb0` — use cached trust decision without redundant DB reads.
+- `2399df5a98485d580cee1b3d094bd4870aff4ca5` — explain untrusted tool restrictions on startup/switch.
+- `406a1de9ca0e03a5826f2c8a76c6fcb72f5f79c6` — show cached trust state after startup and switch.
+- `f05a7a04edd2fd3212c6dad6bdfb53df7922f38d` — restore cached trust state on project switch rollback.
+- `a04cb457af62bd9d5c9613e03755f62dda456c54` — test schema v8 trust defaults and persistence.
+- `041ddc6caf77d14233b06573363e0c19e10be7de` — document schema v8 trust gating.
+- `d1e59bf9d537a684ed3fedb553c6d9b772289c2e` — document explicit trust requirement in security guide.
+- `26287dd407aa19e15771468d28bdb1009085530d` — document trust gate in README.
+- `acbd9313562465344f37afd84aa11ce587a7244b` — record trust gate CI success.
+
 - `4dd522ab059b89613f1cb888a72fd29a6edf6f0b` — add bounded non-symlink directory enumeration.
 - `d332d88175fbe5b13946fff18f85849b3e3801a3` — render project directory browser.
 - `67e8fa3f5c87c2eff371719d161f75105c3344c5` — use supported neutral error color in browser.
