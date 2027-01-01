@@ -53,7 +53,7 @@ private:
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
-    std::string editorBaseContent_;
+    std::string editorBaseContent_, editorRecoveryPath_;
     std::string pendingRunId_, pendingApprovalId_, activeApprovalId_;
     std::int64_t runEventSequence_ = 0;
     std::vector<std::string> pendingCommandArgs_;
