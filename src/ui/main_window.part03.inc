@@ -93,6 +93,7 @@
     void refreshProjectDirectories() {
         browseDirectories_.clear();
         browseError_.clear();
+        browseTruncated_ = false;
         std::error_code ec;
         browsePath_ = fs::canonical(browsePath_, ec);
         if (ec || browsePath_.empty() || !fs::is_directory(browsePath_, ec) || ec) {
@@ -111,6 +112,7 @@
             if (entryError || fs::is_symlink(status) || !fs::is_directory(status)) continue;
             browseDirectories_.push_back(it->path());
         }
+        browseTruncated_ = it != end;
         std::sort(browseDirectories_.begin(), browseDirectories_.end(),
             [](const fs::path& a, const fs::path& b) {
                 std::string left = a.filename().string(), right = b.filename().string();
@@ -146,6 +148,8 @@
             drawRaw(c, x + 18, listY + 18, "No subfolders", 9.0, t.text_muted);
         if (!browseError_.empty())
             c.text_ellipsized_raw(x + 18, footerY - 18, w - 36, 16, browseError_, 8.5, t.text_muted);
+        else if (browseTruncated_)
+            drawRaw(c, x + 18, footerY - 18, "Showing first 2,048 folders; use Enter path for others", 8.0, t.text_muted);
         else if (count > visibleRows)
             drawRaw(c, x + 18, footerY - 18,
                     "Scroll to view " + std::to_string(count) + " folders", 8.0, t.text_muted);
@@ -286,3 +290,4 @@
     std::vector<fs::path> browseDirectories_;
     std::string browseError_;
     int browseScroll_ = 0;
+    bool browseTruncated_ = false;
