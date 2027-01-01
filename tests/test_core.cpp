@@ -287,7 +287,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 5);
+    assert(sqlite3_column_int(schemaVersion, 0) == 6);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -560,6 +560,13 @@ int main() {
     assert(recentProjects.front().second == "/workspace/project-alpha");
     auto alphaGroups = projectStore.loadGroups(&error);
     assert(alphaGroups.size() == 1 && alphaGroups[0].chats.size() == 1);
+    assert(projectStore.saveEditorRecovery("src/main.cpp", "int main(){return 1;}\\n",
+                                           "int main(){return 0;}\\n", true, &error));
+    auto alphaRecovery = projectStore.loadEditorRecovery(&error);
+    assert(alphaRecovery && alphaRecovery->filePath == "src/main.cpp");
+    assert(alphaRecovery->bufferContent == "int main(){return 1;}\\n");
+    assert(alphaRecovery->baseContent == "int main(){return 0;}\\n");
+    assert(alphaRecovery->baseExisted);
 
     AgentRunRecord alphaRun;
     alphaRun.id = "run-alpha";
@@ -586,6 +593,10 @@ int main() {
     assert(recentProjects.size() == 2);
     assert(recentProjects.front().second == "/workspace/project-beta");
     assert(projectStore.loadGroups(&error).empty());
+    assert(!projectStore.loadEditorRecovery(&error));
+    assert(projectStore.saveEditorRecovery("notes.txt", "recovered", "", false, &error));
+    auto betaRecovery = projectStore.loadEditorRecovery(&error);
+    assert(betaRecovery && !betaRecovery->baseExisted && betaRecovery->bufferContent == "recovered");
     assert(!projectStore.loadRun("run-alpha", &error));
     assert(projectStore.loadRunEvents("run-alpha", &error).empty());
     assert(projectStore.loadCommandApprovals("run-alpha", &error).empty());
@@ -621,6 +632,10 @@ int main() {
     alphaGroups = projectStore.loadGroups(&error);
     assert(alphaGroups.size() == 1 && alphaGroups[0].id == "legacy-group");
     assert(projectStore.loadRun("run-alpha", &error));
+    alphaRecovery = projectStore.loadEditorRecovery(&error);
+    assert(alphaRecovery && alphaRecovery->filePath == "src/main.cpp");
+    assert(projectStore.clearEditorRecovery(&error));
+    assert(!projectStore.loadEditorRecovery(&error));
     assert(projectStore.loadRunEvents("run-alpha", &error).size() == 1);
     assert(projectStore.loadCommandApprovals("run-alpha", &error).size() == 1);
     projectStore.close();
@@ -644,7 +659,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 5);
+    assert(sqlite3_column_int(schemaVersion, 0) == 6);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -670,7 +685,7 @@ int main() {
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 5);
+    assert(sqlite3_column_int(schemaVersion, 0) == 6);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* riskColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -703,7 +718,7 @@ int main() {
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 5);
+    assert(sqlite3_column_int(schemaVersion, 0) == 6);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* executionColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -719,6 +734,13 @@ int main() {
     assert(sqlite3_step(projectTable) == SQLITE_ROW);
     assert(sqlite3_column_int(projectTable, 0) == 1);
     sqlite3_finalize(projectTable);
+    sqlite3_stmt* recoveryTable = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='editor_recovery'",
+        -1, &recoveryTable, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(recoveryTable) == SQLITE_ROW);
+    assert(sqlite3_column_int(recoveryTable, 0) == 1);
+    sqlite3_finalize(recoveryTable);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v3Path);
