@@ -699,7 +699,15 @@ int main() {
     assert(movedProjectId == alphaProject);
     assert(projectStore.activeProjectTrusted());
     assert(projectStore.loadGroups(&error).size() == 1);
-    assert(!projectStore.relinkProject("/workspace/project-alpha-moved", "/workspace/project-beta", &error));
+    std::string emptyDestinationId;
+    assert(projectStore.ensureProject("/workspace/project-alpha-destination", &emptyDestinationId, &error));
+    assert(!projectStore.activeProjectTrusted());
+    assert(projectStore.relinkProject("/workspace/project-alpha-moved", "/workspace/project-alpha-destination", &error));
+    assert(projectStore.ensureProject("/workspace/project-alpha-destination", &movedProjectId, &error));
+    assert(movedProjectId == alphaProject);
+    assert(projectStore.activeProjectTrusted());
+    assert(projectStore.loadGroups(&error).size() == 1);
+    assert(!projectStore.relinkProject("/workspace/project-alpha-destination", "/workspace/project-beta", &error));
     WriteProposalRecord interruptedProposal;
     interruptedProposal.id = "proposal-interrupted";
     interruptedProposal.runId = "run-alpha";
