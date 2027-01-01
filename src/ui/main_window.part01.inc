@@ -263,6 +263,20 @@
             const int maxRows = std::max(1, (height_ - 180) / rowH);
             const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
             const int footerY = menuY + titleH + rows * rowH + 4;
+            if (x >= menuX + menuW - 96 && x < menuX + menuW - 10 &&
+                y >= menuY + 4 && y < menuY + 24 &&
+                !owner_->llmBusy_ && !owner_->hasPendingCommand_ && !owner_->hasPendingWrite_) {
+                std::string trustError;
+                const bool nextTrust = !owner_->projectTrusted_;
+                if (owner_->store_.setActiveProjectTrusted(nextTrust, &trustError)) {
+                    owner_->projectTrusted_ = nextTrust;
+                    owner_->status_ = nextTrust
+                        ? "Project trusted. File and command tools are enabled."
+                        : "Project trust revoked. File and command tools are disabled.";
+                } else owner_->status_ = "Could not update project trust: " + trustError;
+                owner_->canvas_->invalidate_all();
+                return;
+            }
             if (x >= menuX && x < menuX + menuW && y >= menuY + titleH &&
                 y < menuY + titleH + rows * rowH) {
                 const int index = (y - menuY - titleH) / rowH;
