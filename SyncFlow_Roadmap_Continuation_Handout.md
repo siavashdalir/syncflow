@@ -87,7 +87,7 @@ Changes:
   - Updated file-service security design and validation status.
 
 Remaining verification:
-- Add concurrent race/stress tests that repeatedly swap parent paths/symlinks during read and write attempts.
+- Add concurrent race/stress tests that repeatedly swap parent paths/symlinks during read and write attempts, including moving an already-opened parent directory outside the project tree; descriptor anchoring alone does not prevent that directory relocation.
 - Verify `openat2` and fallback behavior on supported kernels.
 - Review metadata behavior: ownership, ACLs, xattrs, timestamps and read-only destination semantics.
 - `listFiles()` still uses filesystem traversal by path; actual file opens/writes are descriptor-anchored, but lazy bounded discovery and ignore rules remain outstanding.
