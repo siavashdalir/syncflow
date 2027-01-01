@@ -58,6 +58,7 @@ struct RecoverySummary {
     std::size_t interruptedRuns = 0;
     std::size_t cancelledApprovals = 0;
     std::size_t unknownCommandResults = 0;
+    std::size_t unknownWriteProposals = 0;
 };
 
 struct CommandApprovalRecord {
