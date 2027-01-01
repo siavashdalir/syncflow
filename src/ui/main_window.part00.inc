@@ -119,6 +119,15 @@ public:
         searchInput_.set_placeholder("Filter project files…");
         searchInput_.on_change = [this](const std::string& v) { filter_ = v; if (owner_ && owner_->canvas_) owner_->canvas_->invalidate_all(); };
         searchInput_.on_redraw = [this]() { if (owner_ && owner_->canvas_) owner_->canvas_->invalidate_all(); };
+        projectPathInput_.set_placeholder("Absolute project folder path…");
+        projectPathInput_.on_submit = [this](const std::string& path) {
+            if (!owner_ || path.empty()) return;
+            projectMenuOpen_ = false;
+            projectPathEntryOpen_ = false;
+            projectPathInput_.set_focused(false);
+            owner_->switchProject(path);
+        };
+        projectPathInput_.on_redraw = [this]() { if (owner_ && owner_->canvas_) owner_->canvas_->invalidate_all(); };
     }
 
     void setBounds(int w, int h) { width_ = w; height_ = h; r={0,0,w,h}; invalidate(); }
