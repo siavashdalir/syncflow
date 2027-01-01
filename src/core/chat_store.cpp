@@ -396,6 +396,55 @@ bool ChatStore::setActiveProjectTrusted(bool trusted, std::string* error) {
     return true;
 }
 
+bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
+                             const std::string& newCanonicalRoot, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (oldCanonicalRoot.empty() || newCanonicalRoot.empty()) {
+        if (error) *error = "Both old and new project roots are required.";
+        return false;
+    }
+    if (oldCanonicalRoot == newCanonicalRoot) return true;
+    Transaction transaction(db_);
+    if (!transaction.active) { err(error, db_, "Project relink transaction failed: "); return false; }
+    std::string projectId;
+    {
+        Statement q(db_, "SELECT id FROM projects WHERE root_path=?");
+        if (!q.ok() || !q.text(1, oldCanonicalRoot)) {
+            err(error, db_, "Find project to relink failed: "); return false;
+        }
+        const int rc = sqlite3_step(q.p);
+        if (rc != SQLITE_ROW) {
+            if (error) *error = "The old project root is not registered.";
+            return false;
+        }
+        projectId = col(q.p, 0);
+    }
+    {
+        Statement q(db_, "SELECT id FROM projects WHERE root_path=?");
+        if (!q.ok() || !q.text(1, newCanonicalRoot)) {
+            err(error, db_, "Check new project root failed: "); return false;
+        }
+        const int rc = sqlite3_step(q.p);
+        if (rc == SQLITE_ROW) {
+            if (error) *error = "The new root is already registered to another project.";
+            return false;
+        }
+        if (rc != SQLITE_DONE) { err(error, db_, "Read new project root failed: "); return false; }
+    }
+    Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=? WHERE id=? AND root_path=?");
+    if (!update.ok() || !update.text(1, newCanonicalRoot) || !update.text(2, newCanonicalRoot) ||
+        sqlite3_bind_int64(update.p, 3, now()) != SQLITE_OK || !update.text(4, projectId) ||
+        !update.text(5, oldCanonicalRoot) || sqlite3_step(update.p) != SQLITE_DONE) {
+        err(error, db_, "Relink project root failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Project root changed while relinking; retry after refreshing the project list.";
+        return false;
+    }
+    if (!transaction.commit()) { err(error, db_, "Project relink commit failed: "); return false; }
+    return true;
+}
+
 bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* projectId,
                               std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
