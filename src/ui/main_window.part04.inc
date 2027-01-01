@@ -177,7 +177,7 @@ void MainWindow::handleEvent(XEvent& e) {
             pendingOpenPath_.clear();pendingClose_=true;
             status_="Unsaved editor changes. Save, discard, or cancel closing SyncFlow.";
             if(canvas_)canvas_->invalidate_all();
-        }else running_=false;
+        }else { saveEditorState(); running_=false; }
         return;
     }
     if(e.type==ConfigureNotify){width_=e.xconfigure.width;height_=e.xconfigure.height;if(canvas_)canvas_->resize(width_,height_);if(surface_)surface_->setBounds(width_,height_);return;}
@@ -432,6 +432,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
 
     const std::string previousRoot = files_.workspaceRoot().string();
     const auto previousGroups = groups_;
+    saveEditorState();
     if (!saveDraft()) return;
     std::string error;
     if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
