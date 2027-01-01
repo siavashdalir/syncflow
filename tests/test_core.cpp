@@ -536,6 +536,87 @@ int main() {
     fs::remove_all(outsideDir);
     fs::remove(outside);
 
+    // Chats, runs and command approvals are isolated by stable project identity.
+    const auto projectDbPath = (fs::temp_directory_path() /
+        ("syncflow-projects-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(projectDbPath);
+    ChatStore projectStore;
+    assert(projectStore.open(projectDbPath, &error));
+    ChatGroup legacyGroup;
+    legacyGroup.id = "legacy-group";
+    legacyGroup.name = "Legacy workspace";
+    Chat legacyChat;
+    legacyChat.id = "legacy-chat";
+    legacyChat.groupId = legacyGroup.id;
+    legacyChat.title = "Legacy chat";
+    legacyGroup.chats.push_back(legacyChat);
+    assert(projectStore.saveGroup(legacyGroup, &error));
+
+    std::string alphaProject, betaProject;
+    assert(projectStore.ensureProject("/workspace/project-alpha", &alphaProject, &error));
+    assert(alphaProject != "default");
+    auto alphaGroups = projectStore.loadGroups(&error);
+    assert(alphaGroups.size() == 1 && alphaGroups[0].chats.size() == 1);
+
+    AgentRunRecord alphaRun;
+    alphaRun.id = "run-alpha";
+    alphaRun.chatId = "legacy-chat";
+    alphaRun.modelAlias = "hydrogen";
+    alphaRun.status = "running";
+    assert(projectStore.createRun(alphaRun, &error));
+    RunEventRecord alphaEvent;
+    alphaEvent.runId = alphaRun.id;
+    alphaEvent.sequence = 0;
+    alphaEvent.eventType = "run_started";
+    alphaEvent.payload = "alpha";
+    assert(projectStore.appendRunEvent(alphaEvent, &error));
+    CommandApprovalRecord alphaApproval;
+    alphaApproval.id = "approval-alpha";
+    alphaApproval.runId = alphaRun.id;
+    alphaApproval.commandId = 0;
+    alphaApproval.program = "make";
+    assert(projectStore.createCommandApproval(alphaApproval, &error));
+
+    assert(projectStore.ensureProject("/workspace/project-beta", &betaProject, &error));
+    assert(betaProject != alphaProject);
+    assert(projectStore.loadGroups(&error).empty());
+    assert(!projectStore.loadRun("run-alpha", &error));
+    assert(projectStore.loadRunEvents("run-alpha", &error).empty());
+    assert(projectStore.loadCommandApprovals("run-alpha", &error).empty());
+    assert(!projectStore.resolveCommandApproval("approval-alpha", "allowed", 300, &error));
+    assert(!projectStore.saveDraft("legacy-chat", "cross-project", {}, &error));
+    ChatMessage crossProjectMessage;
+    crossProjectMessage.role = "user";
+    crossProjectMessage.text = "must not cross projects";
+    assert(!projectStore.appendMessage("legacy-chat", crossProjectMessage, &error));
+
+    ChatGroup betaGroup;
+    betaGroup.id = "beta-group";
+    betaGroup.name = "Beta workspace";
+    Chat betaChat;
+    betaChat.id = "beta-chat";
+    betaChat.groupId = betaGroup.id;
+    betaChat.title = "Beta chat";
+    betaGroup.chats.push_back(betaChat);
+    assert(projectStore.saveGroup(betaGroup, &error));
+    AgentRunRecord betaRun;
+    betaRun.id = "run-beta";
+    betaRun.chatId = "beta-chat";
+    betaRun.modelAlias = "hydrogen";
+    assert(projectStore.createRun(betaRun, &error));
+    assert(projectStore.loadRun("run-beta", &error));
+
+    std::string alphaAgain;
+    assert(projectStore.ensureProject("/workspace/project-alpha", &alphaAgain, &error));
+    assert(alphaAgain == alphaProject);
+    alphaGroups = projectStore.loadGroups(&error);
+    assert(alphaGroups.size() == 1 && alphaGroups[0].id == "legacy-group");
+    assert(projectStore.loadRun("run-alpha", &error));
+    assert(projectStore.loadRunEvents("run-alpha", &error).size() == 1);
+    assert(projectStore.loadCommandApprovals("run-alpha", &error).size() == 1);
+    projectStore.close();
+    fs::remove(projectDbPath);
+
     // A database already at v1 must be upgraded through all ordered migrations.
     const auto v1Path = (fs::temp_directory_path() /
         ("syncflow-v1-" + std::to_string(::getpid()) + ".sqlite")).string();
