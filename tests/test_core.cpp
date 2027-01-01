@@ -380,7 +380,13 @@ int main() {
     interruptedRun.chatId = chat.id;
     interruptedRun.startedAt = 200;
     assert(store.createRun(interruptedRun, &error));
-    assert(store.appendRunEvent({"", interruptedRun.id, 0, "run_started", "{}", 200}, &error));
+    RunEventRecord interruptedStart;
+    interruptedStart.runId = interruptedRun.id;
+    interruptedStart.sequence = 0;
+    interruptedStart.eventType = "run_started";
+    interruptedStart.payload = "{}";
+    interruptedStart.createdAt = 200;
+    assert(store.appendRunEvent(interruptedStart, &error));
     assert(store.updateRun(interruptedRun.id, "running", 0, "", &error));
 
     CommandApprovalRecord pendingRecovery;
