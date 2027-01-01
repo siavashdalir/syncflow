@@ -114,7 +114,7 @@ bool MainWindow::initialize() {
     }
     canvas_=std::make_unique<ui::Canvas>(window_,width_,height_);
     surface_=canvas_->add<WorkspaceSurface>(this);surface_->setBounds(width_,height_);surface_->r={0,0,width_,height_};for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)surface_->setComposerText(c.draft);
-    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+editorRecoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");
+    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+editorRecoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");if(!store_.activeProjectTrusted())status_+=" | Project untrusted; agent tools are disabled until you trust it.";
     canvas_->invalidate_all();return true;
 }
 
@@ -523,6 +523,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     pendingTextOverridePath_.clear();
     refreshFileList();
     status_ = "Switched project: " + files_.workspaceRoot().string() + projectWarning;
+    if (!store_.activeProjectTrusted()) status_ += " | Project untrusted; agent tools are disabled until you trust it.";
     if (fileListTruncated_) status_ += " | File listing truncated; see .syncflowignore.";
     if (canvas_) canvas_->invalidate_all();
 }
