@@ -93,7 +93,14 @@ int MainWindow::run() {
 
 void MainWindow::handleEvent(XEvent& e) {
     if (inputContext_ && XFilterEvent(&e, window_)) return;
-    if(e.type==ClientMessage&& (Atom)e.xclient.data.l[0]==wmDelete_){running_=false;return;}
+    if(e.type==ClientMessage&& (Atom)e.xclient.data.l[0]==wmDelete_){
+        if(editor_.isDirty()){
+            pendingOpenPath_.clear();pendingClose_=true;
+            status_="Unsaved editor changes. Save, discard, or cancel closing SyncFlow.";
+            if(canvas_)canvas_->invalidate_all();
+        }else running_=false;
+        return;
+    }
     if(e.type==ConfigureNotify){width_=e.xconfigure.width;height_=e.xconfigure.height;if(canvas_)canvas_->resize(width_,height_);if(surface_)surface_->setBounds(width_,height_);return;}
     if(e.type==Expose){if(canvas_)canvas_->expose({e.xexpose.x,e.xexpose.y,e.xexpose.width,e.xexpose.height});return;}
     if(surface_&&surface_->handleInputEvent(e,display_,window_))return;
