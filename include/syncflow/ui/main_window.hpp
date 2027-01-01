@@ -57,6 +57,7 @@ private:
     std::vector<std::string> pendingCommandArgs_;
     CommandClassification pendingCommandClassification_;
     std::vector<std::string> attachedFiles_, fileList_;
+    bool fileListTruncated_ = false;
     int instanceLockFd_ = -1;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false;
