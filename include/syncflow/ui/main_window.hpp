@@ -31,6 +31,7 @@ private:
     void createChat(const std::string& groupId);
     void approveWrite(bool approved);
     void approveCommand(bool approved);
+    bool recordRunEvent(const std::string& eventType, const std::string& payload);
     std::string databasePath() const;
     Display* display_ = nullptr;
     Window window_ = 0;
@@ -50,6 +51,8 @@ private:
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
+    std::string pendingRunId_, pendingApprovalId_;
+    std::int64_t runEventSequence_ = 0;
     std::vector<std::string> pendingCommandArgs_;
     std::vector<std::string> attachedFiles_, fileList_;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
