@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `4bfd735390e828e30c977c23f97ac11184ab81c4`
+**Latest repository head inspected:** `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `4bfd735390e828e30c977c23f97ac11184ab81c4`.
+- Latest commit at handoff: `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -182,6 +182,30 @@ Important limitations:
 - New schema v3, classifier, UI and test changes have not yet completed CI validation.
 
 
+
+### 3.6 Durable command execution outcomes — implemented, validation pending
+
+Changes:
+- `src/core/llm_client.cpp`, `include/syncflow/core/llm_client.hpp`
+  - Added a `CommandResult` event emitted after each approved sandbox invocation, carrying command ID, exit code, timeout state, stdout and stderr.
+- SQLite schema v4 and `ChatStore`
+  - Added execution status, exit code, timeout flag, bounded stdout/stderr and completion timestamp to command approvals.
+  - Resolving an approval now transitions execution state to `running`, `denied` or `cancelled`.
+  - Added `completeCommandExecution()`, which accepts results only for an allowed/running approval, stores at most 64 KiB per output stream and transitions to completed/failed/timed_out.
+  - Existing v3 records with decision=allowed migrate to execution state `unknown`, because their actual outcome cannot be reconstructed.
+- `src/ui/main_window.part04.inc`
+  - Tracks the active approval through execution and persists the matching command result event.
+  - Denied/cancelled approvals do not receive fabricated execution results.
+- `tests/test_core.cpp`
+  - Added v3-to-v4 migration coverage and tests for successful output capture, one-time result completion, denied status and timeout persistence.
+- Updated README, architecture and security documentation.
+
+Important limitations:
+- Result persistence currently occurs when the UI drains the worker's result event. A process crash after command completion but before that event is handled can lose the captured result; move result persistence into a durable worker-side recorder or add a recovery protocol.
+- Active process cancellation is not yet propagated from the UI into the sandbox process group.
+- Artifact capture and reproducible run snapshots remain outstanding.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -271,18 +295,33 @@ All commits are on `main`:
 | `18dfc2d85be4d45c8f369891dfb0a666be250f35` | Classify interpreter execution as high risk even with network disabled |
 | `cc222d8693b00548db2edc35ced6455a82e660bc` | Test elevated risk for interpreter execution |
 | `4bfd735390e828e30c977c23f97ac11184ab81c4` | Clear command risk review state after cancellation |
+| `e9f1da62b3ffafe4bfa18bf47898d7b77345f7ba` | Add command execution result event payload |
+| `e5b65fac2d055679e223eb6df4e5010e89846e03` | Add persisted command execution result fields |
+| `8a4b5d82c3f6a4246412e2569a08f9e2211744d2` | Add schema v4 for command execution outcomes and captured output |
+| `571222be0ff979cb87dbd8ac791691ad22225c3c` | Expose durable command execution result persistence |
+| `7e2c0eb64972188f2eaaabe5f89e4f214732686a` | Persist command execution status, exit code and bounded output |
+| `077ae1f7b5ad6e628082f73be7e010d2279fa8e4` | Emit durable command execution result events after sandbox completion |
+| `8ee9dee9fe7ffeadbcbbf927fd8b05d0e2d846de` | Track the executing approval until its command result is persisted |
+| `6ba5d7329aac7a96f263d039608310a04930bf4b` | Persist command execution results into the durable approval record |
+| `f91841c05755034f6340cda6133ed858f3e66a49` | Test schema v4 command execution result persistence |
+| `7216d91697ad4ee00a765ef9500e64c62bb2732f` | Document schema v4 command execution result persistence |
+| `7b9da0fb4df1d28bc16f35ac586253666337ac41` | Document schema v4 command outcome audit data |
+| `d5a24fc3cc6ff3eaf8ddd98b5e4421b8b64a9660` | Update README with command execution audit persistence |
+| `c2ed873b4fd589ed557130a8e79d59e618b21600` | Clear stale active command approval references safely |
+| `4862713893213f20ed5d8cf6b499acec23c39ac5` | Expect schema v4 for legacy v1 and v2 upgrades |
+| `d8748a63f9d34b8f0ffac99849aa173d1fa27d5d` | Expect schema v4 after v2 upgrade |
+| `21997338ae52fba19fe5c8ca3ab6bc714a450c1c` | Use a v2-shaped approval table in migration test |
+| `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6` | Test timed-out command execution result persistence |
 
 ## 5. Validation state
 
-**Current batch: earlier CI passed; current sandbox/risk-classifier changes pending.**
+**Current batch: previous CI passed; schema v4 command-result changes pending.**
 
-- Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions run #75 / ID `53166161072` passed Configure, Build and Test for commit `6e2a098e1765f841c20d0fa0c19345d573b65074`.
-- GitHub Actions run #112 / ID `53166946541` was observed in progress for current code head `4bfd735390e828e30c977c23f97ac11184ab81c4`; no result is available yet.
-- Run #75 predates sandbox process-launch/environment hardening, the FileService symlink stress test and schema v3/command risk classification. Its successful result must not be generalized to those later changes.
-- No local build/test was run. All tests added in the latest batch remain unexecuted locally.
+- GitHub Actions run #112 / ID `53166946541` passed Configure, Build and Test for commit `4bfd735390e828e30c977c23f97ac11184ab81c4`. This included sandbox process-launch/environment hardening, symlink-substitution stress coverage, schema v3 and command risk classification.
+- GitHub Actions run #129 / ID `53167206060` was observed in progress for commit `21997338ae52fba19fe5c8ca3ab6bc714a450c1c`. It includes the schema v4 code and core result tests available at that head, but not the final timeout assertion commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`. No result is available yet.
+- No local build/test was run. Do not claim the latest schema v4/test additions have passed until CI or local validation confirms them.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, schema v3 migration, classifier and UI compile/tests, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize schema v4 migration and result persistence tests, worker/UI result ordering, crash recovery after execution, active process cancellation, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -290,7 +329,7 @@ The consolidated validation should run the complete configured CMake build and C
 
 1. **Complete command approval broker (BUG-001, partial)**
    - Add risk-based deny/step-up policy decisions and project-scoped remembered approvals that build on the advisory classifier.
-   - Persist command execution outcome, stdout/stderr, timeout and artifact records in the run timeline.
+   - Add crash-safe result persistence, active process cancellation and artifact records to the run timeline.
    - Scope remembered approvals by project and policy.
    - Add dedicated tests for allow, deny, stale IDs, cancellation, multiple tool calls, and no-execution-before-approval.
    - Record exact tool invocation, working directory, sandbox profile, mount/network policy and outcome.
@@ -350,7 +389,7 @@ The consolidated validation should run the complete configured CMake build and C
 5. Change sets with file-level review and conflict detection.
 6. Agent profiles and permission presets.
 7. Read-only, build/test and disposable sandbox profiles.
-8. Audit-friendly command output and artifact capture.
+8. ~~Command exit status, timeout state and bounded stdout/stderr capture.~~ Basic command outcomes are persisted; artifact capture and crash-safe worker-side result recording remain outstanding.
 
 ### Phase 3 — provider platform and context engine
 
