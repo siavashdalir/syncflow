@@ -24,6 +24,7 @@ add_library(syncflow_core
     src/core/file_service.cpp
     src/core/chat_store.cpp
     src/core/llm_client.cpp
+    src/core/command_policy.cpp
     src/core/sandbox.cpp
     src/editor/scanner.cpp
     src/editor/editor_document.cpp
