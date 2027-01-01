@@ -682,9 +682,12 @@ void MainWindow::approveWrite(bool yes) {
         } else {
             std::string writeError;
             if (!files_.writeFile(proposal.filePath, proposal.proposedContent, &writeError)) {
-                if (!store_.resolveWriteProposal(proposal.id, "failed", &error))
+                if (!store_.resolveWriteProposal(proposal.id, "failed", &error)) {
                     status_ = "Write failed: " + writeError + " | Could not persist failure: " + error;
-                else status_ = "Write failed: " + writeError;
+                    if (canvas_) canvas_->invalidate_all();
+                    return;
+                }
+                status_ = "Write failed: " + writeError;
             } else {
                 if (!store_.resolveWriteProposal(proposal.id, "applied", &error))
                     status_ = "Saved " + proposal.filePath + "; proposal result could not be persisted and will recover as unknown: " + error;
