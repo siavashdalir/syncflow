@@ -86,7 +86,7 @@ The Incus instance must already mount the selected project at `/workspace` and c
 
 ## Storage
 
-- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite`
+- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations; version 2 includes durable run/event/command-approval storage tables, not yet wired into the live approval flow)
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root.
 - API key: process environment only.
 
