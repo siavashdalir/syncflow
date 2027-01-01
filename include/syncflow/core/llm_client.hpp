@@ -6,6 +6,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include <utility>
 
 namespace syncflow {
 class FileService;

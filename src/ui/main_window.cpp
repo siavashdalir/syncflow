@@ -1,5 +1,0 @@
-#include "main_window.part00.inc"
-#include "main_window.part01.inc"
-#include "main_window.part02.inc"
-#include "main_window.part03.inc"
-#include "main_window.part04.inc"
