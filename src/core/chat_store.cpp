@@ -419,17 +419,37 @@ bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
         }
         projectId = col(q.p, 0);
     }
+    std::string targetProjectId;
     {
         Statement q(db_, "SELECT id FROM projects WHERE root_path=?");
         if (!q.ok() || !q.text(1, newCanonicalRoot)) {
             err(error, db_, "Check new project root failed: "); return false;
         }
         const int rc = sqlite3_step(q.p);
-        if (rc == SQLITE_ROW) {
-            if (error) *error = "The new root is already registered to another project.";
+        if (rc == SQLITE_ROW) targetProjectId = col(q.p, 0);
+        else if (rc != SQLITE_DONE) { err(error, db_, "Read new project root failed: "); return false; }
+    }
+    if (!targetProjectId.empty() && targetProjectId != projectId) {
+        if (targetProjectId == "default") {
+            if (error) *error = "The destination is the protected default project root and cannot be merged.";
             return false;
         }
-        if (rc != SQLITE_DONE) { err(error, db_, "Read new project root failed: "); return false; }
+        for (const char* table : {"chat_groups", "chats", "agent_runs", "write_proposals", "editor_recovery"}) {
+            const std::string sql = std::string("SELECT COUNT(*) FROM ") + table + " WHERE project_id=?";
+            Statement count(db_, sql.c_str());
+            if (!count.ok() || !count.text(1, targetProjectId) || sqlite3_step(count.p) != SQLITE_ROW) {
+                err(error, db_, "Check destination project data before relinking failed: "); return false;
+            }
+            if (sqlite3_column_int64(count.p, 0) != 0) {
+                if (error) *error = "The destination path belongs to another project that already contains data; relinking would be ambiguous.";
+                return false;
+            }
+        }
+        Statement remove(db_, "DELETE FROM projects WHERE id=?");
+        if (!remove.ok() || !remove.text(1, targetProjectId) || sqlite3_step(remove.p) != SQLITE_DONE ||
+            sqlite3_changes(db_) != 1) {
+            err(error, db_, "Remove empty destination project registration failed: "); return false;
+        }
     }
     Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=? WHERE id=? AND root_path=?");
     if (!update.ok() || !update.text(1, newCanonicalRoot) || !update.text(2, newCanonicalRoot) ||
@@ -442,6 +462,7 @@ bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
         return false;
     }
     if (!transaction.commit()) { err(error, db_, "Project relink commit failed: "); return false; }
+    if (activeProjectId_ == targetProjectId) activeProjectId_ = projectId;
     return true;
 }
 
