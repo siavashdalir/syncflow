@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`
+**Latest repository head inspected:** `0aa5d0aa8bf35b8131ef611ad78cab7af031569c`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -25,7 +25,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 - Repository: `https://github.com/siavashdalir/syncflow`
 - Branch: `main`
 - Latest inspected head: `7712c5ab9f2e17de2170a016829fc0cc4119e776`.
-- The schema-v5 project registry, legacy-data adoption and cross-project persistence isolation passed GitHub Actions run #? / ID `53170111663` for commit `a173372c585d175daee7077cef6f5d5043bee655`. The run's Configure, Build and Test steps all completed successfully.
+- The schema-v5 project registry, legacy-data adoption and cross-project persistence isolation passed GitHub Actions run ID `53170111663` for commit `a173372c585d175daee7077cef6f5d5043bee655`. The run's Configure, Build and Test steps all completed successfully.
 - The subsequent native recent-project switching, draft-save guard and documentation updates are being validated by GitHub Actions run ID `53170548155`; it was in progress at this handoff update.
 - No local build was run. Runtime interaction under X11, actual project switching with multiple directories, Incus cancellation, workspace relinking and the opened-directory relocation race remain unverified.
 
@@ -558,41 +558,24 @@ Verified project persistence and recent-project switching commits:
 
 ### Mandatory handout-first prompt-creation automation
 
-This is a permanent part of the continuing automation system:
+**Ready-to-copy prompt for the next chat:**
 
-- Every new chat must begin by reading the latest `SyncFlow_Roadmap_Continuation_Handout.md` from the root of the live GitHub repository on `main`.
-- The handout is the first continuity source, but the live repository remains authoritative. After reading it, inspect the current branch and head, recent commits, relevant source, tests, canonical documentation and CI state before changing code.
-- At every substantial milestone, update this same root-level handout in place. Remove roadmap items only when implementation is complete. Keep implementation status distinct from verification status and record exact evidence.
-- Rewrite the embedded **Next Chat Automation Prompt** at every milestone. It must explicitly instruct the next chat to read the repository handout first, inspect live `main`, continue implementation-first until the entire roadmap is implemented, update this same handout, and prepare the prompt for the following chat.
-- Preserve the user's execution directive as a permanent rule: use engineering judgment and reasonable assumptions; do not repeatedly ask about routine decisions; do not let unavailable CI or test infrastructure stop implementation; add focused tests and inspect for obvious defects; defer comprehensive testing to a consolidated effort when appropriate; never fabricate validation; commit coherent changes directly to `main`.
-- Do not create a differently named handout, parallel session log or separate prompt document. This handout and its embedded prompt are the single continuity source.
+> Continue implementing SyncFlow from the live GitHub repository. First read `SyncFlow_Roadmap_Continuation_Handout.md` from the root of `main`. Then inspect the live branch/head, recent commits, README, architecture/security documentation, relevant source and tests, and the latest GitHub Actions state. Treat live `main` as authoritative.
+>
+> Repository: `https://github.com/siavashdalir/syncflow`  
+> Branch: `main`  
+> Last handout head: `0aa5d0aa8bf35b8131ef611ad78cab7af031569c`
+>
+> Continue implementation-first until the full roadmap is implemented. Do not stop at planning, and do not let unavailable CI or test infrastructure block safe progress. Use engineering judgment for routine decisions, add focused regression tests, inspect failure paths and security implications, and never claim an unrun test or unobserved CI result passed. Work directly on `main`; do not create branches or PRs unless explicitly requested.
+>
+> Current focus:
+> 1. Confirm the result of GitHub Actions run ID `53170548155` for the recent-project switching batch. If it failed, inspect the exact logs and fix the root cause.
+> 2. Finish the project experience: replace the current recent-project cycle affordance with a visible project list/dropdown, add native directory selection/open/reopen, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
+> 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; durable multi-proposal review queue with file hashes and stale approval checks; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence.
+> 4. Continue Phases 1–6 in dependency order, including provider adapters, context engine, editor intelligence, sandbox/Git broker, module permissions, accessibility/localization, packaging and release validation.
+>
+> At every substantial milestone, update README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` in place where relevant; commit coherent changes directly to `main`; update this same root handout, removing only completed roadmap items; record exact commit IDs and validation evidence; and rewrite this embedded next-chat prompt for the following chat. Never create a parallel handout, changelog or session log.
+>
+> Preserve the native C++17/X11/Cairo/PangoCairo/Xlive architecture. The central product model is that chats, agents, tasks, files, tools, executions, approvals, changes and history belong to a project. Avoid silent data loss, unbounded background work, dead controls and speculative security shortcuts.
 
-Continue implementing the SyncFlow roadmap using this handout and the live GitHub repository as the source of truth.
-
-Repository: `https://github.com/siavashdalir/syncflow`  
-Branch: `main`  
-Last recorded head: `7712c5ab9f2e17de2170a016829fc0cc4119e776`
-
-**Execution directive from the user:**
-
-> Do not wait for a perfect testing environment or stop after planning. Use your best engineering judgment, make reasonable and well-grounded assumptions where necessary, and keep implementing the roadmap until all roadmap items have been addressed. We will run the comprehensive test and validation effort together once the implementation is substantially complete. Add and maintain focused tests as part of the work, but do not let unavailable runners or inability to execute the complete suite block continued implementation. Be transparent about assumptions, risks and anything not yet verified; never claim tests or CI passed unless they actually ran and passed.
-
-Start by inspecting the live `main` branch, current head, recent commits, README, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, relevant source/header files, tests and available CI state. Treat the live repository as authoritative; the handout is a continuity aid, not a substitute for inspecting current code. Preserve the native C++17/Xlive/X11/Cairo/PangoCairo architecture and existing project decisions.
-
-The last recorded implementation batch added ordered SQLite schema migrations through version 2; `ChatStore` APIs for durable run, event and command-approval records; and native UI integration that persists run lifecycle events and command approval decisions before releasing the waiting model worker. The batch also added fresh-database, v1-upgrade, failed-migration rollback, future-schema rejection, run/event ordering, lifecycle transition and approval-resolution tests. These tests have not been executed. Command execution results/output, stable project IDs, full migration fixtures, crash recovery and dedicated LLM/UI lifecycle tests remain outstanding. The descriptor-anchored FileService and in-memory approval gate remain implemented but not newly validated. Verify the current code and repository state rather than assuming this handout is current.
-
-Proceed implementation-first. You may run focused checks when practical, but do not make running the entire test suite a prerequisite for every next feature. Where execution or CI is unavailable, inspect the code carefully, add appropriate tests, record the validation gap, and continue with the next dependency-safe implementation batch. Make routine implementation decisions without asking the user to approve every detail. Ask only when a decision is genuinely consequential, ambiguous or difficult to reverse. Do not introduce speculative shortcuts that compromise security, data integrity or the established architecture.
-
-Continue Phase 0 in dependency order: complete command policy and durable approval/run records; strengthen FileService race resistance; implement ordered database migrations; introduce project-scoped persistence; protect unsaved editor state and recovery; build durable multi-proposal review; harden process spawning and cancellation; and bound file discovery. Then continue Phases 1–6 until the entire roadmap is implemented. Do not stop at a plan, issue list or partial report.
-
-At every substantial milestone:
-1. Implement a meaningful, coherent batch and add or update focused regression tests.
-2. Inspect the resulting diff and reason through relevant failure paths and security implications.
-3. Run available targeted checks when practical; use GitHub Actions when available, but do not let unavailable CI block safe continued implementation.
-4. Record precisely which checks ran, which passed or failed, and which remain unverified.
-5. Update canonical documentation in place, including README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` when relevant.
-6. Commit coherent work directly to `main` and record exact commit IDs.
-7. Update this exact file, `SyncFlow_Roadmap_Continuation_Handout.md`: remove completed roadmap items, retain unfinished items, and update verified repository state, implementation details, commits, validation status, risks and next steps. Do not create a differently named replacement handout.
-8. Rewrite the **Next Chat Automation Prompt** so it reflects the new live state and tells the following chat to first read this handout from the repository root, then inspect the live repository, follow the same implementation-first directive, continue until the roadmap is done, update this same handout, and create the prompt for the chat after that. Treat this handout-first requirement as a permanent rule of the prompt-creation automation.
-
-The next chat must preserve this cycle until the roadmap is finished: implement → document → commit → update the same handout → prepare the next-chat prompt. The user accepts consolidated testing later, but this is not permission to fabricate validation, ignore obvious defects, or knowingly introduce unsafe behavior. Never claim unverified work is complete.
+This handout is the single continuity source. Every next chat must read it first, inspect the live repository, continue implementation, update this exact file in place, and prepare the following chat's prompt. The user's implementation-first directive remains permanent: use best judgment, do not repeatedly ask for routine decisions, do not block on unavailable CI, and never fabricate validation.
