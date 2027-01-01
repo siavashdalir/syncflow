@@ -16,8 +16,6 @@
 #include <cstdint>
 #include <unistd.h>
 
-extern char **environ;
-
 namespace syncflow {
 namespace {
 std::string resolveOnPath(const std::string& name) {
@@ -49,7 +47,18 @@ std::string SandboxRunner::backendName()const{const char* mode=std::getenv("SYNC
 SandboxResult SandboxRunner::run(const std::string& workspace,const std::string& program,const std::vector<std::string>& args,int timeoutMs,std::size_t outputLimit)const{
  SandboxResult fail;auto& allowed=defaultAllowedPrograms();if(program.empty()||program.find('/')!=std::string::npos||program.find('\\\\')!=std::string::npos||std::find(allowed.begin(),allowed.end(),program)==allowed.end()){fail.standardError="Program must be an allowlisted executable name, not a path.";return fail;}
  std::error_code ec;auto root=std::filesystem::canonical(workspace,ec);if(ec||!std::filesystem::is_directory(root)){fail.standardError="Workspace directory is unavailable.";return fail;}
- std::vector<std::string> argv;const char* mode=std::getenv("SYNCFLOW_SANDBOX");
+ const char* mode=std::getenv("SYNCFLOW_SANDBOX");
+ std::vector<std::string> environment={"PATH=/usr/bin:/bin","LANG=C.UTF-8","LC_ALL=C.UTF-8"};
+ auto preserveHostVariable=[&](const char* name){const char* value=std::getenv(name);if(value&&*value)environment.emplace_back(std::string(name)+"="+value);};
+ preserveHostVariable("TERM");
+ if(mode&&std::string(mode)=="incus"){
+  // The trusted host-side Incus client may need its own local config; do not
+  // pass API keys, SSH agent sockets or arbitrary application environment.
+  preserveHostVariable("HOME");
+  preserveHostVariable("XDG_CONFIG_HOME");
+  preserveHostVariable("XDG_RUNTIME_DIR");
+ }
+ std::vector<std::string> argv;
  if(mode&&std::string(mode)=="incus"){
   const char* instance=std::getenv("SYNCFLOW_INCUS_INSTANCE");if(!instance||!*instance){fail.standardError="SYNCFLOW_INCUS_INSTANCE is not configured.";return fail;}
   // The instance must expose the selected project at /workspace as an Incus disk device.
@@ -60,14 +69,15 @@ SandboxResult SandboxRunner::run(const std::string& workspace,const std::string&
         "--ro-bind","/usr","/usr","--ro-bind","/etc","/etc",
         "--symlink","usr/bin","/bin","--symlink","usr/sbin","/sbin","--symlink","usr/lib","/lib",
         "--proc","/proc","--dev","/dev","--tmpfs","/tmp",
-        "--dir","/home","--dir","/home/sandbox","--setenv","HOME","/home/sandbox",
-        "--setenv","PATH","/usr/local/bin:/usr/bin:/bin","--bind",root.string(),"/workspace",
+        "--dir","/home","--dir","/home/sandbox","--clearenv",
+        "--setenv","HOME","/home/sandbox","--setenv","PATH","/usr/local/bin:/usr/bin:/bin",
+        "--setenv","LANG","C.UTF-8","--setenv","LC_ALL","C.UTF-8","--bind",root.string(),"/workspace",
         "--chdir","/workspace","--",program};
   if(std::filesystem::exists("/usr/lib64")) argv.insert(argv.end()-1,{"--symlink","usr/lib64","/lib64"});
  }
- argv.insert(argv.end(),args.begin(),args.end());return runProcess(argv,timeoutMs,outputLimit);
+ argv.insert(argv.end(),args.begin(),args.end());return runProcess(argv,environment,timeoutMs,outputLimit);
 }
-SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int timeoutMs,std::size_t outputLimit)const {
+SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,const std::vector<std::string>& environment,int timeoutMs,std::size_t outputLimit)const {
  SandboxResult result;
  if(argv.empty()){result.standardError="Empty sandbox command.";return result;}
 
@@ -79,6 +89,10 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int
  childArgv.reserve(argv.size()+1);
  for(const auto& value:argv)childArgv.push_back(const_cast<char*>(value.c_str()));
  childArgv.push_back(nullptr);
+ std::vector<char*> childEnvironment;
+ childEnvironment.reserve(environment.size()+1);
+ for(const auto& value:environment)childEnvironment.push_back(const_cast<char*>(value.c_str()));
+ childEnvironment.push_back(nullptr);
 
  struct rlimit inheritedFiles{};
  rlim_t closeLimit=65536;
@@ -119,7 +133,7 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int
   {
    for(int fd=3;static_cast<rlim_t>(fd)<closeLimit;++fd)::close(fd);
   }
-  ::execve(executable.c_str(),childArgv.data(),environ);
+  ::execve(executable.c_str(),childArgv.data(),childEnvironment.data());
   _exit(127);
  }
 
