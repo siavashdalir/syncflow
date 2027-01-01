@@ -261,15 +261,7 @@ void MainWindow::sendPrompt() {
 
     auto history = chat->messages;
     if (!history.empty()) history.pop_back();
-    std::string trustError;
     const bool allowProjectTools = projectTrusted_;
-    if (!trustError.empty()) {
-        store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), trustError, nullptr);
-        recordRunEvent("run_failed", trustError);
-        status_ = "Cannot read project trust state: " + trustError;
-        canvas_->invalidate_all();
-        return;
-    }
     if (!llm_.sendMessage(prompt, history, attachedFiles_, modelAlias_, thinkLevel_, allowProjectTools, &persistenceError)) {
         store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), persistenceError, nullptr);
         recordRunEvent("run_failed", persistenceError);
