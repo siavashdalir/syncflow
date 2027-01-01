@@ -99,8 +99,10 @@ bool MainWindow::initialize() {
             editor_.setText(editorRecovery->bufferContent, languageFor(activeFile_));
             editor_.markDirty();
             editorRecoveryStateId_ = editor_.stateId();
+            editorRecoveryConflict_ = false;
             editorRecoveryNotice = " | Restored unsaved editor content for " + activeFile_;
         } else {
+            editorRecoveryConflict_ = true;
             editorRecoveryNotice = " | An editor recovery snapshot for " + editorRecovery->filePath +
                 " was retained because the disk file changed or could not be read.";
         }
@@ -128,7 +130,7 @@ int MainWindow::run() {
                     std::string clearError;
                     if(!store_.clearEditorRecovery(&clearError)&&!clearError.empty())
                         status_="Cannot clear editor recovery snapshot: "+clearError;
-                    else editorRecoveryPath_.clear();
+                    else { editorRecoveryPath_.clear(); editorRecoveryConflict_=false; }
                 }
             }
         }
@@ -144,7 +146,8 @@ int MainWindow::run() {
                 }
             }else{
                 editorRecoveryPending_=false;
-                status_="Existing recovery snapshot for "+editorRecoveryPath_+" retained; resolve it before another file can be crash-protected.";
+                editorRecoveryConflict_=true;
+                status_="Existing recovery snapshot for "+editorRecoveryPath_+" retained; discard it to enable crash protection for another file.";
             }
         }
         handleLlmEvents();if(XPending(display_))continue;
@@ -456,6 +459,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     activeFile_.clear();
     editorBaseContent_.clear();
     editorRecoveryPath_.clear();
+    editorRecoveryConflict_ = false;
     editor_.setText("", "text");
     editor_.markSaved();
     editorRecoveryStateId_ = editor_.stateId();
@@ -474,8 +478,10 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
             editor_.setText(recovery->bufferContent, languageFor(activeFile_));
             editor_.markDirty();
             editorRecoveryStateId_ = editor_.stateId();
+            editorRecoveryConflict_ = false;
             projectWarning = " | Restored unsaved editor content for " + activeFile_;
         } else {
+            editorRecoveryConflict_ = true;
             projectWarning = " | Recovery snapshot retained for " + recovery->filePath +
                 " because the disk file changed or could not be read.";
         }
@@ -508,8 +514,9 @@ void MainWindow::saveEditor(){
         if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
             if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
                 status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
-            else editorRecoveryPath_.clear();
+            else { editorRecoveryPath_.clear(); editorRecoveryConflict_=false; }
         }else{
+            editorRecoveryConflict_=true;
             status_="Saved "+activeFile_+"; recovery snapshot for "+editorRecoveryPath_+" was retained.";
         }
         refreshFileList();
