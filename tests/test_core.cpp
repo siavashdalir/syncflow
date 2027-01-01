@@ -365,7 +365,7 @@ int main() {
     fs::remove_all(outsideDir);
     fs::remove(outside);
 
-    // A database already at v1 must receive only the v2 migration.
+    // A database already at v1 must be upgraded through all ordered migrations.
     const auto v1Path = (fs::temp_directory_path() /
         ("syncflow-v1-" + std::to_string(::getpid()) + ".sqlite")).string();
     fs::remove(v1Path);
@@ -381,13 +381,13 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 3);
+    assert(sqlite3_column_int(schemaVersion, 0) == 4);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v1Path);
 
-    // A v2 database receives the additive risk-metadata migration.
+    // A v2 database receives risk metadata and execution-result migrations.
     const auto v2Path = (fs::temp_directory_path() /
         ("syncflow-v2-" + std::to_string(::getpid()) + ".sqlite")).string();
     fs::remove(v2Path);
