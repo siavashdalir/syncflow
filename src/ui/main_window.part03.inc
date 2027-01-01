@@ -94,9 +94,10 @@
         if (!projectMenuOpen_) return;
         const auto& t = theme::active_tokens();
         const int x = 88, y = 38, w = 380, titleH = 27, rowH = 43;
-        const int maxRows = std::max(1, (height_ - 110) / rowH);
+        const int maxRows = std::max(1, (height_ - 180) / rowH);
         const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
-        const int h = titleH + rows * rowH + 8;
+        const int footerH = projectPathEntryOpen_ ? 46 : 36;
+        const int h = titleH + rows * rowH + footerH + 8;
         c.fill_stroke_rounded_rect(x, y, w, h, 7, t.surface_elevated, t.border, 1.2);
         drawRaw(c, x + 12, y + 18, "Recent projects", 11, t.text_primary, true);
         for (int i = 0; i < rows; ++i) {
@@ -112,8 +113,14 @@
         }
         if (projectMenuItems_.empty())
             drawRaw(c, x + 12, y + titleH + 18, "No registered projects", 9.5, t.text_muted);
-        else if ((int)projectMenuItems_.size() > rows)
-            drawRaw(c, x + 12, y + h - 7, "Showing most recently used projects", 8.0, t.text_muted);
+        const int footerY = y + titleH + rows * rowH + 4;
+        if (projectPathEntryOpen_) {
+            projectPathInput_.set_rect({x + 10, footerY, w - 20, 32});
+            projectPathInput_.draw(currentCr_);
+            drawRaw(c, x + 12, footerY + 43, "Enter a directory path and press Enter", 8.5, t.text_muted);
+        } else {
+            drawButton(c, {x + 10, footerY, w - 20, 27}, "Open project folder by path…", true);
+        }
     }
 
     void drawStatus(fw::Cairo& c,int y){const auto&t=theme::active_tokens();c.fill_rect(0,y,width_,18,t.surface_taskbar);drawRaw(c,8,y+13,owner_->status_,9.5,t.text_muted);if(owner_->pendingClose_||!owner_->pendingOpenPath_.empty()||!owner_->pendingProjectPath_.empty()){drawButton(c,{width_-220,y-2,60,18},"Save",true);drawButton(c,{width_-150,y-2,70,18},"Discard");drawButton(c,{width_-74,y-2,66,18},"Cancel");}else{if(owner_->llmBusy_)drawButton(c,{width_-238,y-2,76,18},"Cancel");if(owner_->hasPendingCommand_){drawButton(c,{width_-150,y-2,70,18},"Allow",true);drawButton(c,{width_-74,y-2,66,18},"Deny");}else if(owner_->hasPendingWrite_){drawButton(c,{width_-150,y-2,70,18},"Approve",true);drawButton(c,{width_-74,y-2,66,18},"Reject");}else if(!owner_->pendingTextOverridePath_.empty()){drawButton(c,{width_-150,y-2,142,18},"Open as text",true);}}}
@@ -164,7 +171,7 @@
 
     MainWindow* owner_;
     cairo_t* currentCr_ = nullptr;
-    fw::InputBox chatInput_,searchInput_;
+    fw::InputBox chatInput_,searchInput_,projectPathInput_;
     int width_=1500,height_=900;
     double splitRatio_=0.70,rightTopRatio_=0.34,rightBottomRatio_=0.52;
     int splitX_=1050,editorPageRows_=30;
@@ -174,5 +181,5 @@
     std::string moduleTop_="fileSelector",moduleMiddle_="chatHistory",moduleBottom_="codeMapper";
     int fileScroll_=0,historyScroll_=0;
     int floatX_=-1,floatY_=-1,dragOffsetX_=0,dragOffsetY_=0;
-    bool projectMenuOpen_ = false;
+    bool projectMenuOpen_ = false, projectPathEntryOpen_ = false;
     std::vector<std::pair<std::string,std::string>> projectMenuItems_;
