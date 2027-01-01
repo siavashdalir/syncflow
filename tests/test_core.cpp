@@ -314,6 +314,20 @@ int main() {
     approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 2);
     assert(approvals[1].executionStatus == "denied");
+    CommandApprovalRecord timedApproval;
+    timedApproval.id = "approval-timeout";
+    timedApproval.runId = run.id;
+    timedApproval.commandId = 9;
+    timedApproval.program = "ctest";
+    timedApproval.requestedAt = 108;
+    assert(store.createCommandApproval(timedApproval, &error));
+    assert(store.resolveCommandApproval(timedApproval.id, "allowed", 109, &error));
+    assert(store.completeCommandExecution(timedApproval.id, 137, true, "partial output",
+                                          "time limit reached", 110, &error));
+    approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 3);
+    assert(approvals[2].executionStatus == "timed_out" && approvals[2].timedOut);
+    assert(approvals[2].standardOutput == "partial output");
     assert(store.updateRun(run.id, "running", 103, "", &error));
     assert(store.updateRun(run.id, "completed", 104, "", &error));
     assert(!store.updateRun(run.id, "running", 105, "", &error)); // Terminal runs cannot restart.
