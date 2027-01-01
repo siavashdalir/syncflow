@@ -13,6 +13,7 @@ MainWindow::~MainWindow() {
         store_.updateRun(pendingRunId_, "cancelled", (std::int64_t)time(nullptr), "Application is closing.", nullptr);
     }
     if(inputContext_){XDestroyIC(inputContext_);inputContext_=nullptr;}
+    if(instanceLockFd_>=0){::flock(instanceLockFd_,LOCK_UN);::close(instanceLockFd_);instanceLockFd_=-1;}
     if(inputMethod_){XCloseIM(inputMethod_);inputMethod_=nullptr;}
     surface_=nullptr;canvas_.reset();
     if(display_){if(window_)XDestroyWindow(display_,window_);XCloseDisplay(display_);display_=nullptr;}
@@ -41,6 +42,20 @@ bool MainWindow::initialize() {
     if (!store_.open(databasePath(), &dbErr)) {
         status_ = "Database error: " + dbErr;
     } else {
+        const std::string lockPath = databasePath() + ".lock";
+        instanceLockFd_ = ::open(lockPath.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+        if (instanceLockFd_ < 0) {
+            std::fprintf(stderr, "SyncFlow cannot open its instance lock: %s\\n", std::strerror(errno));
+            return false;
+        }
+        if (::flock(instanceLockFd_, LOCK_EX | LOCK_NB) != 0) {
+            const int lockError = errno;
+            ::close(instanceLockFd_);
+            instanceLockFd_ = -1;
+            std::fprintf(stderr, "SyncFlow database is already in use by another instance: %s\\n",
+                         std::strerror(lockError));
+            return false;
+        }
         RecoverySummary recovered;
         std::string recoveryError;
         if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
