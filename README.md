@@ -86,7 +86,7 @@ The Incus instance must already mount the selected project at `/workspace` and c
 
 ## Storage
 
-- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations through version 9; durable run/event/command-approval records; stable project registry and project-scoped conversations, messages, runs, timelines, approvals, editor recovery snapshots, durable write proposals and last-opened editor path/caret/scroll state).
+- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations through version 10; durable run/event/command-approval records; stable project registry and project-scoped conversations, messages, runs, timelines, approvals, editor recovery snapshots, durable write proposals and last-opened editor path/caret/scroll state and per-project model/thinking preferences).
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root. The global-bar project label opens a recent-project dropdown with **Enter path** and **Browse folders** actions; `SYNCFLOW_WORKSPACE` remains available for startup selection.
 - Project overview: the recent-project dropdown shows the active root, chat count, project-entry count and whether agent tools are enabled.
 - Project relinking: if a recent project root no longer exists, choose its moved folder through the directory browser; project identity and trust are preserved, and a populated destination project is never merged.
