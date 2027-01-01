@@ -85,13 +85,13 @@
                 owner_->llm_.cancel();
                 owner_->status_="Cancelling model request and active sandbox command…";
                 owner_->canvas_->invalidate_all();
+            }else if(!owner_->hasPendingCommand_&&!owner_->hasPendingWrite_&&
+                     !owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
+                const std::string path=owner_->pendingTextOverridePath_;
+                owner_->openFile(path,true);
             }else if(x>width_-150&&x<width_-80){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(true);
                 else if(owner_->hasPendingWrite_)owner_->approveWrite(true);
-                else if(!owner_->pendingTextOverridePath_.empty()){
-                    const std::string path=owner_->pendingTextOverridePath_;
-                    owner_->openFile(path,true);
-                }
             }else if(x>width_-78){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(false);
                 else if(owner_->hasPendingWrite_)owner_->approveWrite(false);
