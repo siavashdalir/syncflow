@@ -70,16 +70,21 @@ bool MainWindow::initialize() {
     if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
         std::fprintf(stderr, "SyncFlow cannot recover interrupted work: %s\n", recoveryError.c_str());
         return false;
-    } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults) {
+    } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults || recovered.unknownWriteProposals) {
         recoveryNotice = " | Recovered " + std::to_string(recovered.interruptedRuns) +
             " interrupted run(s), cancelled " + std::to_string(recovered.cancelledApprovals) +
             " stale approval(s), marked " + std::to_string(recovered.unknownCommandResults) +
-            " command result(s) unknown.";
+            " command result(s) unknown, " + std::to_string(recovered.unknownWriteProposals) + " interrupted write proposal(s) marked unknown.";
     }
     refreshFileList();
     groups_=store_.loadGroups();if(groups_.empty()){ChatGroup g;g.id=makeId("group");g.name="Getting started";g.expanded=true;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="First conversation";g.chats.push_back(c);groups_.push_back(g);store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);}
     activeGroupId_=groups_.front().id;if(!groups_.front().chats.empty())activeChatId_=groups_.front().chats.front().id;
     for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){attachedFiles_=c.attachedFiles;break;}
+    std::string proposalQueueError;
+    pendingWriteQueue_ = store_.loadPendingWriteProposals(&proposalQueueError);
+    activatePendingWrite();
+    if (!proposalQueueError.empty()) recoveryNotice += " | Pending write proposals could not be loaded: " + proposalQueueError;
+    else if (hasPendingWrite_) recoveryNotice += " | Restored " + std::to_string(pendingWriteQueue_.size()) + " pending write proposal(s) for review.";
     editor_.setText("// Open a project file from the Files pane to begin.\n", "cpp");
     editorRecoveryStateId_ = editor_.stateId();
     std::string editorRecoveryNotice;
