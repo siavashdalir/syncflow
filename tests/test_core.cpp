@@ -581,11 +581,18 @@ int main() {
     legacyChat.title = "Legacy chat";
     legacyGroup.chats.push_back(legacyChat);
     assert(projectStore.saveGroup(legacyGroup, &error));
+    ProjectEditorState legacyDefaultEditor;
+    legacyDefaultEditor.activeFile = "legacy.cpp";
+    legacyDefaultEditor.caretOffset = 42;
+    assert(projectStore.saveEditorState(legacyDefaultEditor, &error));
 
     std::string alphaProject, betaProject;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaProject, &error));
     assert(alphaProject != "default");
     assert(!projectStore.activeProjectTrusted());
+    auto adoptedLegacyEditorState = projectStore.loadEditorState(&error);
+    assert(adoptedLegacyEditorState && adoptedLegacyEditorState->activeFile == "legacy.cpp" &&
+           adoptedLegacyEditorState->caretOffset == 42);
     assert(projectStore.setActiveProjectTrusted(true, &error));
     assert(projectStore.activeProjectTrusted());
     auto recentProjects = projectStore.listProjects(&error);
@@ -764,12 +771,17 @@ int main() {
     assert(sqlite3_exec(rawDb,
         "CREATE TABLE chat_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL,is_expanded INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);"
         "CREATE TABLE chats(id TEXT PRIMARY KEY,group_id TEXT NOT NULL,title TEXT NOT NULL,draft TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);"
+        "CREATE TABLE editor_state(file_path TEXT PRIMARY KEY,caret_start INTEGER NOT NULL DEFAULT 0,caret_end INTEGER NOT NULL DEFAULT 0,folds TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);"
+        "INSERT INTO editor_state(file_path,caret_start,caret_end,folds,updated_at) VALUES('legacy.cpp',1,42,'',100);"
         "PRAGMA user_version=1;",
         nullptr, nullptr, nullptr) == SQLITE_OK);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     ChatStore migrated;
     assert(migrated.open(v1Path, &error));
+    auto migratedEditorState = migrated.loadEditorState(&error);
+    assert(migratedEditorState && migratedEditorState->activeFile == "legacy.cpp" &&
+           migratedEditorState->caretOffset == 42);
     migrated.close();
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
@@ -865,7 +877,7 @@ int main() {
     sqlite3_finalize(proposalTable);
     sqlite3_stmt* editorStateTable = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
-        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='editor_state'",
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='project_editor_state'",
         -1, &editorStateTable, nullptr) == SQLITE_OK);
     assert(sqlite3_step(editorStateTable) == SQLITE_ROW);
     assert(sqlite3_column_int(editorStateTable, 0) == 1);
