@@ -90,6 +90,37 @@
         c.text_ellipsized_raw(x+14,line-12,w-28,14,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",8.5,t.text_secondary);
         drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.0,t.accent,true);
     }
+    void drawWriteProposalReview(fw::Cairo& c) {
+        if (!owner_->hasPendingWrite_ || owner_->pendingWriteQueue_.empty()) return;
+        const auto& t = theme::active_tokens();
+        const int w = std::min(520, width_ - 36);
+        const int x = width_ - w - 18;
+        const int y = 52, h = 154;
+        c.fill_stroke_rounded_rect(x, y, w, h, 7, t.surface_elevated, t.border, 1.2);
+        const std::string heading = "Write proposal " +
+            std::to_string(owner_->pendingWriteQueue_.size()) + " waiting";
+        drawRaw(c, x + 12, y + 19, heading, 10.5, t.text_primary, true);
+        c.text_ellipsized_raw(x + 12, y + 39, w - 24, 16, owner_->pendingPath_,
+                              9.5, t.text_secondary, true);
+        c.text_ellipsized_raw(x + 12, y + 58, w - 24, 16, "Reason: " + owner_->pendingReason_,
+                              9.0, t.text_secondary);
+        auto oneLine = [](std::string value) {
+            std::replace(value.begin(), value.end(), '\n', ' ');
+            std::replace(value.begin(), value.end(), '\r', ' ');
+            std::replace(value.begin(), value.end(), '\t', ' ');
+            return value;
+        };
+        const std::string before = owner_->pendingOldContent_.empty()
+            ? "(new file)" : oneLine(owner_->pendingOldContent_);
+        const std::string after = oneLine(owner_->pendingContent_);
+        c.text_ellipsized_raw(x + 12, y + 83, w - 24, 16, "Before: " + before,
+                              8.7, t.text_muted);
+        c.text_ellipsized_raw(x + 12, y + 102, w - 24, 16, "Proposed: " + after,
+                              8.7, t.text_primary);
+        drawRaw(c, x + 12, y + 133, "Approve or Reject using the bottom status controls.",
+                8.5, t.text_muted);
+    }
+
     void drawProjectMenu(fw::Cairo& c) {
         if (!projectMenuOpen_) return;
         const auto& t = theme::active_tokens();
