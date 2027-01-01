@@ -131,6 +131,43 @@ int main() {
     assert(groups.front().chats.front().messages.front().text == "inspect this file");
     store.close();
 
+    // Force attachment writes to fail and verify that the parent row changes roll back.
+    sqlite3* rawDb = nullptr;
+    assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TRIGGER reject_chat_file BEFORE INSERT ON chat_files "
+        "BEGIN SELECT RAISE(ABORT,'forced attachment failure'); END;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TRIGGER reject_tool_call BEFORE INSERT ON message_tool_calls "
+        "BEGIN SELECT RAISE(ABORT,'forced tool-call failure'); END;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+
+    assert(store.open(dbPath, &error));
+    Chat changedChat = chat;
+    changedChat.title = "must roll back";
+    changedChat.attachedFiles = {"forced.txt"};
+    assert(!store.saveChat(changedChat, &error));
+    groups = store.loadGroups(&error);
+    assert(groups.size() == 1 && groups.front().chats.size() == 1);
+    assert(groups.front().chats.front().title == "Test chat");
+    assert(groups.front().chats.front().attachedFiles.size() == 2);
+
+    ChatMessage rejectedMessage;
+    rejectedMessage.role = "assistant";
+    rejectedMessage.text = "must roll back";
+    rejectedMessage.toolCalls = {"run_command"};
+    assert(!store.appendMessage(chat.id, rejectedMessage, &error));
+    groups = store.loadGroups(&error);
+    assert(groups.size() == 1 && groups.front().chats.front().messages.size() == 1);
+    store.close();
+
+    assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb, "DROP TRIGGER reject_chat_file; DROP TRIGGER reject_tool_call;",
+                        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+
     fs::remove_all(temp);
     fs::remove(outside);
     std::cout << "SyncFlow core tests passed\n";
