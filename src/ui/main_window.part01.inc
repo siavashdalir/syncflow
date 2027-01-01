@@ -108,7 +108,7 @@
                 std::string error;
                 auto disk=owner_->files_.readFile(owner_->activeFile_,&error);
                 if(disk){
-                    owner_->editor_.setText(*disk,owner_->languageFor(owner_->activeFile_));
+                    owner_->editor_.setText(*disk,languageFor(owner_->activeFile_));
                     owner_->editorBaseContent_=*disk;
                     owner_->editorScrollLine_=0;
                     owner_->editorRecoveryStateId_=owner_->editor_.stateId();
