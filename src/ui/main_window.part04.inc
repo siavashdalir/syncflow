@@ -305,13 +305,27 @@ void MainWindow::handleLlmEvents() {
             status_ = "LLM: " + event.text;
             llmBusy_ = false;
         } else if (event.type == LlmEventType::WriteProposal) {
-            recordRunEvent("write_proposal_requested", event.path + "\n" + event.reason);
-            pendingPath_ = event.path;
-            pendingContent_ = event.content;
-            pendingOldContent_ = event.oldContent;
-            pendingReason_ = event.reason;
-            hasPendingWrite_ = true;
-            status_ = "AI proposed a write to " + event.path + ". Click Approve in the status area.";
+            WriteProposalRecord proposal;
+            proposal.id = makeId("proposal");
+            proposal.runId = pendingRunId_;
+            proposal.chatId = pendingChatId_;
+            proposal.filePath = event.path;
+            proposal.proposedContent = event.content;
+            proposal.baseContent = event.oldContent;
+            proposal.baseExisted = event.baseExisted;
+            proposal.reason = event.reason;
+            proposal.createdAt = (std::int64_t)time(nullptr);
+            std::string persistenceError;
+            if (!store_.createWriteProposal(proposal, &persistenceError)) {
+                recordRunEvent("write_proposal_persistence_failed", event.path + "\n" + persistenceError);
+                status_ = "Write proposal was not queued because it could not be persisted: " + persistenceError;
+            } else {
+                pendingWriteQueue_.push_back(std::move(proposal));
+                activatePendingWrite();
+                recordRunEvent("write_proposal_requested", event.path + "\n" + event.reason);
+                status_ = std::to_string(pendingWriteQueue_.size()) +
+                    " write proposal(s) waiting for review. Next: " + pendingPath_;
+            }
         } else if (event.type == LlmEventType::CommandApproval) {
             CommandApprovalRecord approval;
             approval.id = makeId("approval");
