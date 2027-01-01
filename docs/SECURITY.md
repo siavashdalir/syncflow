@@ -21,4 +21,5 @@ In Incus mode, the configured instance must have the project mounted at `/worksp
 ## Current hardening notes
 
 - Atomic project-file replacement preserves the existing regular file's permission bits. New files retain the private `0600` mode created by `mkstemp`. Ownership, ACLs and extended attributes are not currently preserved.
+- Chat/group/draft/message persistence uses checked statements and transactions. The SQLite schema version is recorded in `PRAGMA user_version`; this release recognizes version 1 and refuses a database with a higher version.
 - Shell executables are excluded from the default command allowlist. This reduces the direct shell-interpreter path, but it is **not** a command-approval broker: other allowlisted tools can still perform consequential operations, and command execution still lacks per-invocation human approval.
