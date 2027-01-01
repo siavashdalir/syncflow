@@ -180,7 +180,7 @@ std::vector<std::string> FileService::listFiles(std::string* error, bool* trunca
     if (root_.empty() || rootFd_ < 0) { setError(error, "Open a project folder first."); return out; }
 
     std::vector<IgnoreRule> rules;
-    appendIgnoreRules(".git/\\n.syncflow/\\nbuild/\\nnode_modules/\\nvendor/\\ndist/\\ntarget/\\n.cache/\\n.venv/\\nvenv/\\n__pycache__/\\n.idea/\\n.vscode/\\nout/\\ncoverage/\\n*.swp\\n*.tmp\\n*~\\n", rules);
+    appendIgnoreRules(".git/\n.syncflow/\nbuild/\nnode_modules/\nvendor/\ndist/\ntarget/\n.cache/\n.venv/\nvenv/\n__pycache__/\n.idea/\n.vscode/\nout/\ncoverage/\n*.swp\n*.tmp\n*~\n", rules);
     std::string ignoreError;
     if (auto gitIgnore = readFile(".gitignore", &ignoreError)) appendIgnoreRules(*gitIgnore, rules);
     ignoreError.clear();
@@ -200,6 +200,8 @@ std::vector<std::string> FileService::listFiles(std::string* error, bool* trunca
         const bool symlink = it->is_symlink(ec);
         if (ec) break;
         if (symlink) {
+            if (it->is_directory(ec)) it.disable_recursion_pending();
+        } else if (it->path().filename() == ".git" || it->path().filename() == ".syncflow") {
             if (it->is_directory(ec)) it.disable_recursion_pending();
         } else {
             const bool directory = it->is_directory(ec);
