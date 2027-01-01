@@ -81,6 +81,19 @@ bool isIgnoredPath(const std::vector<IgnoreRule>& rules, const std::string& path
     }
     return ignored;
 }
+bool mayBeReincludedBelow(const std::vector<IgnoreRule>& rules, const std::string& directory) {
+    const std::string basename = fs::path(directory).filename().string();
+    for (const auto& rule : rules) {
+        if (!rule.negated) continue;
+        const auto slash = rule.pattern.find('/');
+        if (slash == std::string::npos) return true;
+        const std::string firstComponent = rule.pattern.substr(0, slash);
+        if (firstComponent == "**" ||
+            ::fnmatch(firstComponent.c_str(), basename.c_str(), 0) == 0 ||
+            rule.pattern.rfind(directory + "/", 0) == 0) return true;
+    }
+    return false;
+}
 bool componentsFor(const std::string& raw, std::vector<std::string>& parts) {
     if (badRelative(raw)) return false;
     for (const auto& part : fs::path(raw).lexically_normal()) {
@@ -185,9 +198,6 @@ std::vector<std::string> FileService::listFiles(std::string* error, bool* trunca
     if (auto gitIgnore = readFile(".gitignore", &ignoreError)) appendIgnoreRules(*gitIgnore, rules);
     ignoreError.clear();
     if (auto syncflowIgnore = readFile(".syncflowignore", &ignoreError)) appendIgnoreRules(*syncflowIgnore, rules);
-    const bool hasNegations = std::any_of(rules.begin(), rules.end(),
-        [](const IgnoreRule& rule) { return rule.negated; });
-
     std::error_code ec;
     fs::recursive_directory_iterator it(root_, fs::directory_options::skip_permission_denied, ec), end;
     std::size_t visited = 0;
@@ -210,11 +220,11 @@ std::vector<std::string> FileService::listFiles(std::string* error, bool* trunca
             const std::string relative = relativePath.generic_string();
             const bool ignored = badRelative(relative) || isIgnoredPath(rules, relative, directory);
             if (directory) {
-                if (ignored && !hasNegations) {
+                if (ignored && !mayBeReincludedBelow(rules, relative)) {
                     it.disable_recursion_pending();
                 } else if (static_cast<std::size_t>(it.depth()) >= maxDepth) {
                     it.disable_recursion_pending();
-                    if (!ignored && truncated) *truncated = true;
+                    if (truncated) *truncated = true;
                 }
             } else if (!ignored && it->is_regular_file(ec)) {
                 if (ec) break;
