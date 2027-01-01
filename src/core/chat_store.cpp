@@ -403,6 +403,21 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
     return true;
 }
 
+std::vector<std::pair<std::string, std::string>> ChatStore::listProjects(std::string* error) const {
+    std::vector<std::pair<std::string, std::string>> projects;
+    if (!db_) { if (error) *error = "Database is not open."; return projects; }
+    Statement q(db_, "SELECT display_name,root_path FROM projects WHERE root_path<>'' "
+                     "ORDER BY last_opened_at DESC,created_at DESC,id");
+    if (!q.ok()) { err(error, db_, "List projects failed: "); return projects; }
+    for (;;) {
+        const int rc = sqlite3_step(q.p);
+        if (rc == SQLITE_DONE) break;
+        if (rc != SQLITE_ROW) { err(error, db_, "Read project list failed: "); projects.clear(); return projects; }
+        projects.emplace_back(col(q.p, 0), col(q.p, 1));
+    }
+    return projects;
+}
+
 std::vector<ChatGroup> ChatStore::loadGroups(std::string* error) const {
     std::vector<ChatGroup> groups;
     if (!db_) { if (error) *error = "Database is not open."; return groups; }
