@@ -45,14 +45,14 @@ bool MainWindow::initialize() {
         const std::string lockPath = databasePath() + ".lock";
         instanceLockFd_ = ::open(lockPath.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
         if (instanceLockFd_ < 0) {
-            std::fprintf(stderr, "SyncFlow cannot open its instance lock: %s\\n", std::strerror(errno));
+            std::fprintf(stderr, "SyncFlow cannot open its instance lock: %s\n", std::strerror(errno));
             return false;
         }
         if (::flock(instanceLockFd_, LOCK_EX | LOCK_NB) != 0) {
             const int lockError = errno;
             ::close(instanceLockFd_);
             instanceLockFd_ = -1;
-            std::fprintf(stderr, "SyncFlow database is already in use by another instance: %s\\n",
+            std::fprintf(stderr, "SyncFlow database is already in use by another instance: %s\n",
                          std::strerror(lockError));
             return false;
         }
