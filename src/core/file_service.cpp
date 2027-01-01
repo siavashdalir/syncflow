@@ -87,11 +87,19 @@ std::optional<std::string> FileService::readFile(const std::string& relativePath
 bool FileService::writeFile(const std::string& relativePath, const std::string& contents, std::string* error) const {
     fs::path path;
     if (!pathIsAllowed(relativePath, false, &path, error)) return false;
+    // Preserve existing regular-file permissions across atomic replacement.
+    // New files intentionally retain mkstemp's private 0600 mode.
+    struct stat destinationStat{};
+    const bool preserveMode = (::lstat(path.c_str(), &destinationStat) == 0 &&
+                               S_ISREG(destinationStat.st_mode));
+    const mode_t destinationMode = destinationStat.st_mode & 07777;
     std::string temp = (path.parent_path() / ("." + path.filename().string() + ".syncflow-XXXXXX")).string();
     std::vector<char> name(temp.begin(), temp.end()); name.push_back('\0');
     int fd = ::mkstemp(name.data());
     if (fd < 0) { setError(error, "Unable to create temporary file: " + std::string(std::strerror(errno))); return false; }
-    bool ok = true; size_t offset = 0;
+    bool ok = true;
+    if (preserveMode && ::fchmod(fd, destinationMode) != 0) ok = false;
+    size_t offset = 0;
     while (offset < contents.size()) {
         ssize_t n = ::write(fd, contents.data() + offset, contents.size() - offset);
         if (n < 0 && errno == EINTR) continue;
