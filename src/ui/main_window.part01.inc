@@ -103,6 +103,49 @@
 
     void click(int x, int y) {
         if (!owner_) return;
+        if(y>=height_-18&&owner_->editorConflict_){
+            if(x>width_-220&&x<width_-160){
+                std::string error;
+                auto disk=owner_->files_.readFile(owner_->activeFile_,&error);
+                if(disk){
+                    owner_->editor_.setText(*disk,owner_->languageFor(owner_->activeFile_));
+                    owner_->editorBaseContent_=*disk;
+                    owner_->editorScrollLine_=0;
+                    owner_->editorRecoveryStateId_=owner_->editor_.stateId();
+                    owner_->editorRecoveryPending_=false;
+                    owner_->editorConflict_=false;
+                    if(owner_->editorRecoveryPath_.empty()||owner_->editorRecoveryPath_==owner_->activeFile_){
+                        owner_->store_.clearEditorRecovery(nullptr);
+                        owner_->editorRecoveryPath_.clear();
+                        owner_->editorRecoveryConflict_=false;
+                    }
+                    owner_->saveEditorState();
+                    owner_->status_="Reloaded external changes to "+owner_->activeFile_;
+                }else owner_->status_="Reload failed: "+error;
+            }else if(x>width_-150&&x<width_-80){
+                std::string error;
+                if(owner_->files_.writeFile(owner_->activeFile_,owner_->editor_.text(),&error)){
+                    owner_->editor_.markSaved();
+                    owner_->editorBaseContent_=owner_->editor_.text();
+                    owner_->editorRecoveryStateId_=owner_->editor_.stateId();
+                    owner_->editorRecoveryPending_=false;
+                    owner_->editorConflict_=false;
+                    if(owner_->editorRecoveryPath_.empty()||owner_->editorRecoveryPath_==owner_->activeFile_){
+                        owner_->store_.clearEditorRecovery(nullptr);
+                        owner_->editorRecoveryPath_.clear();
+                        owner_->editorRecoveryConflict_=false;
+                    }
+                    owner_->refreshFileList();
+                    owner_->saveEditorState();
+                    owner_->status_="Explicitly overwrote external changes in "+owner_->activeFile_;
+                }else owner_->status_="Overwrite failed: "+error;
+            }else if(x>width_-78){
+                owner_->editorConflict_=false;
+                owner_->status_="Buffer retained. Saving again will recheck the disk version.";
+            }
+            owner_->canvas_->invalidate_all();
+            return;
+        }
         if(y>=height_-18&&(owner_->pendingClose_||!owner_->pendingOpenPath_.empty()||!owner_->pendingProjectPath_.empty())){
             if(x>width_-220&&x<width_-160){
                 owner_->saveEditor();
