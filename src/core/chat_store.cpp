@@ -97,16 +97,25 @@ std::vector<std::string> loadList(sqlite3* db, const char* table, const char* fk
     if (rc != SQLITE_DONE) err(error, db, "SQLite list query failed: ");
     return result;
 }
-bool saveChatInTransaction(sqlite3* db, const Chat& chat, std::string* error) {
-    Statement q(db, "INSERT INTO chats(id,group_id,title,draft,updated_at) VALUES(?,?,?,?,?) "
+bool saveChatInTransaction(sqlite3* db, const Chat& chat, const std::string& projectId,
+                            std::string* error) {
+    Statement group(db, "SELECT 1 FROM chat_groups WHERE id=? AND project_id=?");
+    if (!group.ok() || !group.text(1, chat.groupId) || !group.text(2, projectId) ||
+        sqlite3_step(group.p) != SQLITE_ROW) {
+        if (error) *error = "Chat group does not belong to the active project.";
+        return false;
+    }
+    Statement q(db, "INSERT INTO chats(id,group_id,title,draft,updated_at,project_id) VALUES(?,?,?,?,?,?) "
                     "ON CONFLICT(id) DO UPDATE SET group_id=excluded.group_id,title=excluded.title,"
-                    "draft=excluded.draft,updated_at=excluded.updated_at");
+                    "draft=excluded.draft,updated_at=excluded.updated_at "
+                    "WHERE chats.project_id=excluded.project_id");
     if (!q.ok()) { err(error, db, "SQLite prepare failed: "); return false; }
     if (!q.text(1, chat.id) || !q.text(2, chat.groupId) || !q.text(3, chat.title) ||
         !q.text(4, chat.draft) || sqlite3_bind_int64(q.p, 5, now()) != SQLITE_OK ||
-        sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(6, projectId) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db, "Save chat failed: "); return false;
     }
+    if (sqlite3_changes(db) != 1) { if (error) *error = "Chat ID belongs to another project."; return false; }
     Statement del(db, "DELETE FROM chat_files WHERE chat_id=?");
     if (!del.ok()) { err(error, db, "SQLite prepare failed: "); return false; }
     if (!del.text(1, chat.id) || sqlite3_step(del.p) != SQLITE_DONE) {
@@ -396,14 +405,14 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
 std::vector<ChatGroup> ChatStore::loadGroups(std::string* error) const {
     std::vector<ChatGroup> groups;
     if (!db_) { if (error) *error = "Database is not open."; return groups; }
-    Statement g(db_, "SELECT id,name,is_expanded FROM chat_groups ORDER BY created_at");
-    if (!g.ok()) { err(error, db_, "SQLite query prepare failed: "); return groups; }
+    Statement g(db_, "SELECT id,name,is_expanded FROM chat_groups WHERE project_id=? ORDER BY created_at");
+    if (!g.ok() || !g.text(1, activeProjectId_)) { err(error, db_, "SQLite query prepare failed: "); return groups; }
     int groupRc;
     while ((groupRc = sqlite3_step(g.p)) == SQLITE_ROW) {
         ChatGroup group;
         group.id = col(g.p, 0); group.name = col(g.p, 1); group.expanded = sqlite3_column_int(g.p, 2) != 0;
-        Statement c(db_, "SELECT id,title,draft FROM chats WHERE group_id=? ORDER BY updated_at DESC");
-        if (!c.ok() || !c.text(1, group.id)) { err(error, db_, "SQLite chat query prepare/bind failed: "); return {}; }
+        Statement c(db_, "SELECT id,title,draft FROM chats WHERE group_id=? AND project_id=? ORDER BY updated_at DESC");
+        if (!c.ok() || !c.text(1, group.id) || !c.text(2, activeProjectId_)) { err(error, db_, "SQLite chat query prepare/bind failed: "); return {}; }
         int chatRc;
         while ((chatRc = sqlite3_step(c.p)) == SQLITE_ROW) {
             Chat chat;
@@ -443,14 +452,17 @@ bool ChatStore::saveGroup(const ChatGroup& group, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "SQLite transaction failed: "); return false; }
-    Statement q(db_, "INSERT INTO chat_groups(id,name,is_expanded,created_at) VALUES(?,?,?,?) "
-                     "ON CONFLICT(id) DO UPDATE SET name=excluded.name,is_expanded=excluded.is_expanded");
+    Statement q(db_, "INSERT INTO chat_groups(id,name,is_expanded,created_at,project_id) VALUES(?,?,?,?,?) "
+                     "ON CONFLICT(id) DO UPDATE SET name=excluded.name,is_expanded=excluded.is_expanded "
+                     "WHERE chat_groups.project_id=excluded.project_id");
     if (!q.ok() || !q.text(1, group.id) || !q.text(2, group.name) ||
         sqlite3_bind_int(q.p, 3, group.expanded ? 1 : 0) != SQLITE_OK ||
-        sqlite3_bind_int64(q.p, 4, now()) != SQLITE_OK || sqlite3_step(q.p) != SQLITE_DONE) {
+        sqlite3_bind_int64(q.p, 4, now()) != SQLITE_OK || !q.text(5, activeProjectId_) ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Save group failed: "); return false;
     }
-    for (const auto& chat : group.chats) if (!saveChatInTransaction(db_, chat, error)) return false;
+    if (sqlite3_changes(db_) != 1) { if (error) *error = "Group ID belongs to another project."; return false; }
+    for (const auto& chat : group.chats) if (!saveChatInTransaction(db_, chat, activeProjectId_, error)) return false;
     if (!transaction.commit()) { err(error, db_, "Save group commit failed: "); return false; }
     return true;
 }
@@ -458,7 +470,7 @@ bool ChatStore::saveChat(const Chat& chat, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "SQLite transaction failed: "); return false; }
-    if (!saveChatInTransaction(db_, chat, error)) return false;
+    if (!saveChatInTransaction(db_, chat, activeProjectId_, error)) return false;
     if (!transaction.commit()) { err(error, db_, "Save chat commit failed: "); return false; }
     return true;
 }
