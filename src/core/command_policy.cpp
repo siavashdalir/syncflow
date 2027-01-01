@@ -58,7 +58,9 @@ CommandClassification classifyCommand(const std::string& rawProgram,
             ? "This tool may download dependencies, but the bubblewrap profile disables networking."
             : "This tool may download dependencies; the selected Incus instance network policy must be checked.");
     }
+    bool arbitraryCodeExecution = false;
     if (program == "python" || program == "python3" || program == "node" || program == "php") {
+        arbitraryCodeExecution = true;
         result.networkCapable = backend != "bubblewrap";
         addReason(result, "Interpreter execution can run arbitrary project code.");
         if (result.networkCapable)
@@ -86,7 +88,7 @@ CommandClassification classifyCommand(const std::string& rawProgram,
         containsAny(joined, {"reset --hard", "clean -f", "push --force", "push -f", "branch -d", "branch -D"});
     if (historyRewrite || (result.destructive && result.credentialSensitive)) {
         result.riskLevel = "critical";
-    } else if (result.destructive || result.networkCapable || result.credentialSensitive) {
+    } else if (result.destructive || result.networkCapable || result.credentialSensitive || arbitraryCodeExecution) {
         result.riskLevel = "high";
     } else if (result.longRunning || containsAny(joined, {"--privileged", "sudo"})) {
         result.riskLevel = "medium";
