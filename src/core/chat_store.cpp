@@ -339,9 +339,11 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
 
     const std::int64_t timestamp = now();
     if (!id.empty()) {
-        Statement update(db_, "UPDATE projects SET last_opened_at=? WHERE id=?");
+        Statement update(db_, "UPDATE projects SET last_opened_at=MAX(?,"
+                                  "COALESCE((SELECT MAX(last_opened_at)+1 FROM projects),?)) WHERE id=?");
         if (!update.ok() || sqlite3_bind_int64(update.p, 1, timestamp) != SQLITE_OK ||
-            !update.text(2, id) || sqlite3_step(update.p) != SQLITE_DONE) {
+            sqlite3_bind_int64(update.p, 2, timestamp) != SQLITE_OK ||
+            !update.text(3, id) || sqlite3_step(update.p) != SQLITE_DONE) {
             err(error, db_, "Update project last-opened time failed: "); return false;
         }
     } else {
@@ -379,10 +381,12 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
                 id = projectIdForPath(canonicalRoot) + "-" + std::to_string(suffix);
             }
             Statement insert(db_, "INSERT INTO projects(id,root_path,display_name,created_at,last_opened_at) "
-                                  "VALUES(?,?,?,?,?)");
+                                  "VALUES(?,?,?,?,MAX(?,COALESCE((SELECT MAX(last_opened_at)+1 FROM projects),?)))");
             if (!insert.ok() || !insert.text(1, id) || !insert.text(2, canonicalRoot) ||
                 !insert.text(3, canonicalRoot) || sqlite3_bind_int64(insert.p, 4, timestamp) != SQLITE_OK ||
-                sqlite3_bind_int64(insert.p, 5, timestamp) != SQLITE_OK || sqlite3_step(insert.p) != SQLITE_DONE) {
+                sqlite3_bind_int64(insert.p, 5, timestamp) != SQLITE_OK ||
+                sqlite3_bind_int64(insert.p, 6, timestamp) != SQLITE_OK ||
+                sqlite3_step(insert.p) != SQLITE_DONE) {
                 err(error, db_, "Create project registry entry failed: "); return false;
             }
             if (migrateLegacy) {
