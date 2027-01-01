@@ -57,20 +57,26 @@ bool MainWindow::initialize() {
                          std::strerror(lockError));
             return false;
         }
-        RecoverySummary recovered;
-        std::string recoveryError;
-        if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
-            std::fprintf(stderr, "SyncFlow cannot recover interrupted work: %s\n", recoveryError.c_str());
-            return false;
-        } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults) {
-            recoveryNotice = " | Recovered " + std::to_string(recovered.interruptedRuns) +
-                " interrupted run(s), cancelled " + std::to_string(recovered.cancelledApprovals) +
-                " stale approval(s), marked " + std::to_string(recovered.unknownCommandResults) +
-                " command result(s) unknown.";
-        }
     }
     std::string root;const char* env=std::getenv("SYNCFLOW_WORKSPACE");if(env&&*env)root=env;else{std::error_code ec;root=fs::current_path(ec).string();if(root.empty())root=std::getenv("HOME")?std::getenv("HOME"):".";}
-    std::string e;files_.setWorkspaceRoot(root,&e);refreshFileList();
+    std::string e;
+    if(!files_.setWorkspaceRoot(root,&e)){std::fprintf(stderr,"SyncFlow cannot open project root: %s\n",e.c_str());return false;}
+    std::string projectId, projectError;
+    if(!store_.ensureProject(files_.workspaceRoot().string(),&projectId,&projectError)){
+        std::fprintf(stderr,"SyncFlow cannot register project: %s\n",projectError.c_str());return false;
+    }
+    RecoverySummary recovered;
+    std::string recoveryError;
+    if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
+        std::fprintf(stderr, "SyncFlow cannot recover interrupted work: %s\n", recoveryError.c_str());
+        return false;
+    } else if (recovered.interruptedRuns || recovered.cancelledApprovals || recovered.unknownCommandResults) {
+        recoveryNotice = " | Recovered " + std::to_string(recovered.interruptedRuns) +
+            " interrupted run(s), cancelled " + std::to_string(recovered.cancelledApprovals) +
+            " stale approval(s), marked " + std::to_string(recovered.unknownCommandResults) +
+            " command result(s) unknown.";
+    }
+    refreshFileList();
     groups_=store_.loadGroups();if(groups_.empty()){ChatGroup g;g.id=makeId("group");g.name="Getting started";g.expanded=true;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="First conversation";g.chats.push_back(c);groups_.push_back(g);store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);}
     activeGroupId_=groups_.front().id;if(!groups_.front().chats.empty())activeChatId_=groups_.front().chats.front().id;
     for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){attachedFiles_=c.attachedFiles;break;}
