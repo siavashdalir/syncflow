@@ -497,6 +497,20 @@ Limitations:
 - No manual X11 relink test was run.
 
 
+### 3.19 Project overview in recent-project dropdown — implemented, CI pending
+
+Changes:
+- `src/ui/main_window.part03.inc`, `src/ui/main_window.part01.inc`
+  - Expanded the recent-project dropdown header with active project root, chat count, discovered project-entry count and agent-tool trust state.
+  - Updated menu geometry and click hit regions to match the overview header.
+- Updated README and architecture documentation.
+
+Limitations:
+- Overview is a compact status summary; it does not yet include storage usage, Git status, task/run counts, project configuration or a dedicated full-page overview.
+- GitHub Actions run ID `53175614301` is validating the expanded dropdown layout and hit regions.
+- No manual X11 interaction was run.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -663,6 +677,12 @@ Verified project persistence and recent-project switching commits:
 - `d1312634ec9e92ac3830ff284971d3f8fe2d0b68` — document trust revocation security.
 - `4a4ab76fa58e25ce5a9841efb28840abef057513` — record trust/revocation CI success.
 
+
+- `2c62978ef70410530c000d58bc776c12e89a6a3e` — add current project overview to recent-project dropdown.
+- `f70a91e8f163137e4e4b6abcbd5aa90ce8f7415e` — align dropdown hit regions with overview header.
+- `a637453efad867ff526842f8d7362d0a666650cc` — document project overview in README.
+- `98fe03deeead2a860c3bfeba0d3f15b5cb143aea` — document active project overview architecture.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
@@ -719,7 +739,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project dropdown, graphical folder browser, trust/revocation and workspace relinking are implemented; finish project overview and project-scoped app/editor settings.
+1. Recent-project dropdown, graphical folder browser, trust/revocation, workspace relinking and compact project overview are implemented; finish project-scoped app/editor settings.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
