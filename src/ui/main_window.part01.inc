@@ -177,7 +177,6 @@
             const int bx = 88, by = 38, bw = std::min(560, width_ - 36);
             const int bh = std::min(560, height_ - 70);
             const int listY = by + 76, footerY = by + bh - 46, rowH = 28;
-            const int visibleRows = std::max(1, (footerY - listY - 6) / rowH);
             if (x >= bx && x < bx + bw && y >= by + 7 && y < by + 31) {
                 if (x >= bx + bw - 96) {
                     const auto parent = browsePath_.parent_path();
