@@ -14,11 +14,14 @@
 namespace syncflow {
 class FileService;
 class SandboxRunner;
-enum class LlmEventType { Progress, Response, Error, WriteProposal, CommandApproval };
+enum class LlmEventType { Progress, Response, Error, WriteProposal, CommandApproval, CommandResult };
 struct LlmEvent {
     LlmEventType type = LlmEventType::Progress;
     std::string text, path, content, oldContent, reason, program;
     int commandId = -1;
+    int exitCode = -1;
+    bool timedOut = false;
+    std::string standardOutput, standardError;
     std::vector<std::string> arguments;
     CommandClassification commandClassification;
     std::vector<std::string> toolCalls, changedFiles;
