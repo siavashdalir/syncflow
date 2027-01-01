@@ -226,6 +226,37 @@ int main() {
     rawDb = nullptr;
     fs::remove(v1Path);
 
+    // A failed v2 migration must roll back its version bump and partial DDL.
+    const auto brokenPath = (fs::temp_directory_path() /
+        ("syncflow-broken-migration-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(brokenPath);
+    assert(sqlite3_open(brokenPath.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TABLE chats(id TEXT PRIMARY KEY);"
+        "CREATE TABLE agent_runs(id TEXT PRIMARY KEY);"
+        "PRAGMA user_version=1;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    ChatStore broken;
+    assert(!broken.open(brokenPath, &error));
+    broken.close();
+    assert(sqlite3_open(brokenPath.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
+    assert(sqlite3_column_int(schemaVersion, 0) == 1);
+    sqlite3_finalize(schemaVersion);
+    sqlite3_stmt* partialTable = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='run_events'",
+        -1, &partialTable, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(partialTable) == SQLITE_ROW);
+    assert(sqlite3_column_int(partialTable, 0) == 0);
+    sqlite3_finalize(partialTable);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    fs::remove(brokenPath);
+
     // Never downgrade or mutate a database from a newer application version.
     const auto futurePath = (fs::temp_directory_path() /
         ("syncflow-future-" + std::to_string(::getpid()) + ".sqlite")).string();
