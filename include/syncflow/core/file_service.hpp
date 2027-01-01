@@ -24,6 +24,9 @@ public:
     std::optional<std::string> readFile(const std::string& relativePath, std::string* error = nullptr,
                                         FileReadOptions options = {}) const;
     bool writeFile(const std::string& relativePath, const std::string& contents, std::string* error = nullptr) const;
+    bool writeFileIfUnchanged(const std::string& relativePath, const std::string& contents,
+                              const std::string& expectedBase, bool expectedExists,
+                              std::string* error = nullptr) const;
     bool pathIsAllowed(const std::string& relativePath, bool mustExist,
                        std::filesystem::path* resolved = nullptr, std::string* error = nullptr) const;
 private:
