@@ -408,27 +408,6 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     if (canvas_) canvas_->invalidate_all();
 }
 
-void MainWindow::cycleRecentProject() {
-    std::string error;
-    const auto projects = store_.listProjects(&error);
-    if (!error.empty()) {
-        status_ = "Cannot list recent projects: " + error;
-        if (canvas_) canvas_->invalidate_all();
-        return;
-    }
-    if (projects.size() < 2) {
-        status_ = "No other registered project. Set SYNCFLOW_WORKSPACE to open a new project folder.";
-        if (canvas_) canvas_->invalidate_all();
-        return;
-    }
-    const std::string current = files_.workspaceRoot().string();
-    // listProjects is newest-first. Pick the least-recently-used other root;
-    // after it is opened it moves to the front, so repeated clicks visit every
-    // registered project instead of oscillating between the two newest roots.
-    const auto& candidate = projects.back().second == current
-        ? projects[projects.size() - 2] : projects.back();
-    switchProject(candidate.second);
-}
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
 void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {editor_.markSaved();status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
