@@ -25,6 +25,8 @@ private:
     void saveDraft();
     void sendPrompt();
     void refreshFileList();
+    void switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt = false);
+    void cycleRecentProject();
     void saveEditor();
     void openFile(const std::string& relativePath, bool textOverride = false, bool bypassDirtyPrompt = false);
     void selectChat(const std::string& groupId, const std::string& chatId);
@@ -47,7 +49,7 @@ private:
     LlmClient llm_;
     editor::EditorDocument editor_;
     std::vector<ChatGroup> groups_;
-    std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, pendingOpenPath_, status_;
+    std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, pendingOpenPath_, pendingProjectPath_, status_;
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
