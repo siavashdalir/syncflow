@@ -442,7 +442,7 @@ Changes:
 - Updated README, architecture and security documentation.
 
 Limitations:
-- The directory browser is implemented but not yet validated by a CI run or manual X11 interaction.
+- The first CI build failed because the browser referenced nonexistent `theme::Tokens::surface_panel`; this was corrected to `surface_base`, and an unused hit-test local was removed. A new CI run is in progress; manual X11 interaction remains unverified.
 - Directory enumeration is capped at 2,048 entries; no paging/search or bookmarks are provided.
 - Project trust state, workspace relinking and project overview remain outstanding.
 
@@ -571,6 +571,9 @@ Verified project persistence and recent-project switching commits:
 - `fbdc2d548b830ae1c895913750f393b9503c51e7` — document directory browser in README.
 - `6641983614747e35a96173612eadc0d80c29532c` — document native directory browser architecture.
 - `bb68ef04993960f85ccb84514111b0c05fd78216` — document symlink-safe directory browsing.
+- `6c9a005d97e9d10887cfe1334156fa9ce5744632` — use supported surface token in directory browser.
+- `25b798313fd7ffb9be8e52cd9eb3e8d3133b39aa` — remove unused browser hit-test variable.
+
 
 
 
@@ -580,13 +583,15 @@ Verified project persistence and recent-project switching commits:
 
 ## 5. Validation state
 
-**Project persistence, recent-project UI and editor recovery are CI-validated. Durable write proposal APIs/tests are green; latest integrated UI validation is running.**
+**Project persistence, recent-project UI, editor recovery, durable write proposals and compare-before-write are CI-validated. The graphical directory browser is awaiting CI.**
 
 - GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
 - GitHub Actions run ID `53170548155` failed Test (Build passed) for `7712c5ab9f2e17de2170a016829fc0cc4119e776`. The recency-order test exposed one-second timestamp ties in `ensureProject()`.
 - Commit `e4cfcdc17046e3822a5021128f7dde2850d14a39` made project `last_opened_at` values monotonic. GitHub Actions run ID `53170698907` passed Configure, Build and Test for that commit.
 - GitHub Actions run ID `53170873137` failed Build for the first Escape/menu hit-test placement because click-only variables were accidentally inserted into the draw method. Commit `0eaffafe97039ecc6a0c33bbae8fd9a90f483db7` moved hit testing into the click handler. GitHub Actions run ID `53170983806` then passed Configure, Build and Test for that code head.
-- No local build/test was run.
+- GitHub Actions run ID `53173099445` passed Configure, Build and Test for descriptor-anchored compare-before-write and existing/new-file stale-write regression tests.
+- GitHub Actions run ID `53173470210` failed Build because the browser referenced nonexistent `surface_panel`; commits `6c9a005d97e9d10887cfe1334156fa9ce5744632` and `25b798313fd7ffb9be8e52cd9eb3e8d3133b39aa` correct the token and remove an unused local. Run ID `53173607398` is validating the corrected browser head.
+- No local build/test or manual X11 validation was run.
 
 ## 6. Remaining roadmap — completed items removed
 
