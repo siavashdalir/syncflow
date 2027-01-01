@@ -326,6 +326,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     }
 
     const std::string previousRoot = files_.workspaceRoot().string();
+    const auto previousGroups = groups_;
     saveDraft();
     std::string error;
     if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
@@ -351,10 +352,12 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         files_.setWorkspaceRoot(previousRoot, &restoreError);
         std::string ignoredProjectId;
         store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        groups_ = previousGroups;
         status_ = "Cannot load project conversations: " + error;
         if (canvas_) canvas_->invalidate_all();
         return;
     }
+    std::string projectWarning;
     if (groups_.empty()) {
         ChatGroup group;
         group.id = makeId("group");
@@ -365,9 +368,8 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         chat.groupId = group.id;
         chat.title = "First conversation";
         group.chats.push_back(chat);
-        if (!store_.saveGroup(group, &error) || !store_.saveChat(chat, &error)) {
-            status_ = "Project opened, but initial conversation could not be saved: " + error;
-        }
+        if (!store_.saveGroup(group, &error) || !store_.saveChat(chat, &error))
+            projectWarning = " | Initial conversation could not be saved: " + error;
         groups_.push_back(std::move(group));
     }
     activeGroupId_ = groups_.front().id;
@@ -384,7 +386,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     pendingOpenTextOverride_ = false;
     pendingTextOverridePath_.clear();
     refreshFileList();
-    status_ = "Switched project: " + files_.workspaceRoot().string();
+    status_ = "Switched project: " + files_.workspaceRoot().string() + projectWarning;
     if (fileListTruncated_) status_ += " | File listing truncated; see .syncflowignore.";
     if (canvas_) canvas_->invalidate_all();
 }
