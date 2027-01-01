@@ -468,7 +468,7 @@ Changes:
 
 Limitations:
 - Trust is a binary project-wide decision; there are no granular read-only/write/command permissions or a detailed trust-review dialog.
-- The UI currently exposes Trust but not Revoke trust, although the persistence API supports setting the project back to untrusted.
+- The UI exposes Trust and Revoke trust; revocation is blocked while a model request or command/write approval is active.
 - Existing projects are migrated as trusted for compatibility; users should review their project roots before enabling agent tools.
 - GitHub Actions run ID `53174474436` passed Configure, Build and Test for the schema-v8 trust implementation.
 - Manual X11 interaction and runtime attempts to force unexpected tool calls in an untrusted project were not performed.
@@ -655,6 +655,14 @@ Verified project persistence and recent-project switching commits:
 - `62c9d92de11148c277a4b0030dc6d326ec52c330` — document proposal stale-base validation.
 - `1d1bc0a1b80863316cc899142896de5db4b3c17e` — document proposal queue security policy.
 
+
+- `7b4a872bbf77b22a1ecdc1f2dc0b35e7053c6cd9` — add project trust/revocation control to recent-project menu.
+- `205f969d29b2e3034d33c82e30b9d11219fea009` — wire project menu trust and revocation actions.
+- `403ae2775447c6c0437527fc06960b3417f85cce` — document trust revocation in README.
+- `f5a575372ceda7a4461221ff382f5acf685dd9a2` — document trust revocation architecture.
+- `d1312634ec9e92ac3830ff284971d3f8fe2d0b68` — document trust revocation security.
+- `4a4ab76fa58e25ce5a9841efb28840abef057513` — record trust/revocation CI success.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
@@ -694,8 +702,8 @@ Verified project persistence and recent-project switching commits:
    - One recovery snapshot per project is supported; multi-buffer recovery, Save As for untitled documents and manual runtime crash/restart validation remain.
 6. **Durable multi-proposal review queue (BUG-008, partial)**
    - Project-scoped durable proposal IDs, originating run/chat identity, multiple pending proposals and restart recovery are implemented.
-   - Exact base-content stale checks and before/proposed preview are implemented.
-   - Cryptographic base hashes, atomic compare-and-swap writes, full unified diff/conflict UI and manual multi-proposal runtime validation remain.
+   - Exact base-content stale checks, inode/metadata revalidation before atomic replacement, no-replace new-file creation and before/proposed preview are implemented.
+   - Cryptographic base hashes, kernel-level atomic compare-and-swap, full unified diff/conflict UI and manual multi-proposal runtime validation remain.
 7. **Safe process launch (VERIFY-003, partial)**
    - Add multithreaded stress tests for process launch/cancellation while other threads allocate and use SQLite.
    - Verify resource-limit, process-group, timeout and output-capture behavior on supported kernels.
@@ -711,7 +719,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project dropdown and graphical folder browser are implemented; finish project trust state, overview and workspace relinking.
+1. Recent-project dropdown, graphical folder browser, trust/revocation and workspace relinking are implemented; finish project overview and project-scoped app/editor settings.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
