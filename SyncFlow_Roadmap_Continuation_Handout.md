@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `2512530ae9096ffeb5006f0b2261898dace0832b`
+**Latest repository head inspected:** `2e00958d35ed37ff21374ab575282fae3008b3d4`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `2512530ae9096ffeb5006f0b2261898dace0832b`.
+- Latest commit at handoff: `2e00958d35ed37ff21374ab575282fae3008b3d4`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -206,6 +206,31 @@ Important limitations:
 - Artifact capture and reproducible run snapshots remain outstanding.
 
 
+
+### 3.7 User-facing cancellation of active sandbox commands — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/sandbox.hpp`, `src/core/sandbox.cpp`
+  - Added an optional atomic cancellation flag to sandbox execution.
+  - The process loop observes cancellation, sends SIGTERM to the launcher process group, allows a 500 ms grace period, then sends SIGKILL if the process group or captured-output pipes remain active.
+  - Cancellation before launch is also reported distinctly.
+- `src/core/llm_client.cpp`, `include/syncflow/core/llm_client.hpp`
+  - Pass the LLM cancellation flag through to sandbox execution and emit a command-result event with a distinct cancelled state.
+- SQLite schema v4 / `ChatStore`
+  - Persist command execution state as cancelled, distinct from denied, failed or timed out.
+- `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`
+  - Added a native status-bar Cancel control while a model run is active, including while a command is waiting for approval or executing.
+- `tests/test_core.cpp`
+  - Added a fake-launcher process-group cancellation test and cancelled execution-result persistence coverage.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- CI has passed the main cancellation implementation/test commit; a later small result-message change is under a new CI run.
+- Incus remote command termination when the local Incus client is killed has not been runtime-verified; process-group termination is verified only for the local launcher path.
+- Closing the application during an executing command can leave an approval record in `running`; startup recovery should reconcile such records to `unknown` or `cancelled`.
+- Cancellation is cooperative and process-group based; kernel tasks stuck in uninterruptible sleep may not terminate promptly.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -312,18 +337,36 @@ All commits are on `main`:
 | `d8748a63f9d34b8f0ffac99849aa173d1fa27d5d` | Expect schema v4 after v2 upgrade |
 | `21997338ae52fba19fe5c8ca3ab6bc714a450c1c` | Use a v2-shaped approval table in migration test |
 | `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6` | Test timed-out command execution result persistence |
+| `fc23f38e89ff317c152518c4c6216d8c1d7bbd89` | Add cooperative cancellation to sandbox process API |
+| `6b56f2ff8367360c98eeb24e1d59dfd5e3d6044b` | Expose optional process cancellation and align captured output bound |
+| `3451a10904bcc27d54d447f17bd0c624eebb402f` | Terminate sandbox process groups cooperatively on cancellation |
+| `3cc1c59915f41842c6cab8d88ab33868615530d3` | Include command cancellation in result events |
+| `ece54e912149dd7bfa47540295c1a040bc8d3caf` | Persist cancellation state for approved command executions |
+| `594560217f9fb9c856dd2563575ab9be40380883` | Persist cancelled command executions as a distinct terminal result |
+| `4776c5f88af91637586b26c62931f2691c8ef6df` | Pass model cancellation into sandbox and emit cancelled command result |
+| `99a48f20d47bea5029fc47bca774b2c68f832122` | Persist sandbox cancellation outcome in the approval record |
+| `5f7877dcaddb90abc271d4f3eea8b72a063a0a52` | Test cancelled command execution result persistence |
+| `1760aeaa58d2474243204a2229c1b18f994369f1` | Add native Cancel control for active model and sandbox work |
+| `e587b232cd25bdacc03fd989bcbd005c8bc98a6f` | Wire status bar Cancel to LLM and sandbox cancellation |
+| `046451899ad5503a08364d7f8b9f95026d074062` | Remove inert working status button |
+| `108bd197d8a466a0cd168fc5951f2bf3ad756f4b` | Test process-group cancellation of active sandbox commands |
+| `480423218b4a4fc39e39fc46821fca019a9c6d0e` | Fix sandbox cancellation test script line endings |
+| `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7` | Report sandbox cancellation in captured command result |
+| `9adabdf95d76b2fe5781ea6829cfa1b07f7dada5` | Document user-facing process-group cancellation |
+| `dcd1a3f1c5cc880ee9eb673adf179ce279f7318a` | Document sandbox cancellation behavior and limitations |
+| `2e00958d35ed37ff21374ab575282fae3008b3d4` | Document active model and sandbox cancellation |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: CI-validated through the latest code commit.**
+**Current batch: cancellation implementation CI-validated; final message/documentation updates pending.**
 
-- GitHub Actions run #112 / ID `53166946541` passed Configure, Build and Test for commit `4bfd735390e828e30c977c23f97ac11184ab81c4`, covering sandbox process-launch/environment hardening, symlink-substitution stress coverage, schema v3 and command risk classification.
-- GitHub Actions run #129 / ID `53167206060` passed Configure, Build and Test for commit `21997338ae52fba19fe5c8ca3ab6bc714a450c1c`, covering the first schema v4 and command-result persistence tests.
-- GitHub Actions run #130 / ID `53167236018` passed Configure, Build and Test for commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`, including the timeout-result regression test. This is the latest code commit before the documentation-only README/handout updates.
-- No local build/test was run. CI validation is verified for the above commit; do not generalize beyond it.
+- GitHub Actions run #130 / ID `53167236018` passed Configure, Build and Test for commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`, including schema v4 and command-result persistence.
+- GitHub Actions run #147 / ID `53167526375` passed Configure, Build and Test for commit `480423218b4a4fc39e39fc46821fca019a9c6d0e`, including process-group cancellation, native Cancel control, cancellation persistence and the fake-launcher cancellation test.
+- GitHub Actions run #148 / ID `53167585948` was observed in progress for commit `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7`; no result is available yet. The change only adds a cancellation message to captured stderr.
+- No local build/test was run. The above CI evidence is limited to the exact commits listed.
 
-The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize crash-safe worker-side result persistence, active process cancellation, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize crash-safe worker-side result persistence, startup reconciliation of stale running approvals, Incus cancellation verification, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
