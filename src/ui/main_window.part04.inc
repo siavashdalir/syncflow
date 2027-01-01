@@ -71,6 +71,15 @@ bool MainWindow::initialize() {
         std::fprintf(stderr,"SyncFlow cannot read project trust state: %s\n",trustStateError.c_str());
         return false;
     }
+    auto initialProjectSettings = store_.loadProjectSettings(&trustStateError);
+    if (!trustStateError.empty()) {
+        std::fprintf(stderr,"SyncFlow cannot load project settings: %s\n",trustStateError.c_str());
+        return false;
+    }
+    if (initialProjectSettings) {
+        modelAlias_ = initialProjectSettings->modelAlias;
+        thinkLevel_ = initialProjectSettings->thinkLevel;
+    } else saveProjectSettings();
     RecoverySummary recovered;
     std::string recoveryError;
     if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
@@ -492,6 +501,26 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         return;
     }
 
+    auto projectSettings = store_.loadProjectSettings(&error);
+    if (!error.empty()) {
+        std::string restoreError;
+        files_.setWorkspaceRoot(previousRoot, &restoreError);
+        std::string ignoredProjectId;
+        store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        projectTrusted_ = store_.activeProjectTrusted();
+        status_ = "Cannot load project settings: " + error;
+        if (!restoreError.empty()) status_ += " | Restore failed: " + restoreError;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    if (projectSettings) {
+        modelAlias_ = projectSettings->modelAlias;
+        thinkLevel_ = projectSettings->thinkLevel;
+    } else {
+        modelAlias_ = "hydrogen";
+        thinkLevel_ = "medium";
+        saveProjectSettings();
+    }
     groups_ = store_.loadGroups(&error);
     if (!error.empty()) {
         std::string restoreError;
@@ -636,6 +665,15 @@ void MainWindow::relinkProject(const std::string& oldCanonicalRoot,
 
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
+void MainWindow::saveProjectSettings() {
+    ProjectSettings settings;
+    settings.modelAlias = modelAlias_;
+    settings.thinkLevel = thinkLevel_;
+    std::string error;
+    if (!store_.saveProjectSettings(settings, &error) && !error.empty())
+        status_ = "Could not save project settings: " + error;
+}
+
 void MainWindow::saveEditorState() {
     if (activeFile_.empty()) return;
     ProjectEditorState state;
