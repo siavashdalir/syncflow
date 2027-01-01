@@ -36,6 +36,7 @@ public:
     bool completeCommandExecution(const std::string& approvalId, int exitCode, bool timedOut, bool cancelled,
                                   const std::string& standardOutput, const std::string& standardError,
                                   std::int64_t completedAt, std::string* error = nullptr);
+    bool recoverInterruptedState(RecoverySummary* summary, std::string* error = nullptr);
     std::vector<CommandApprovalRecord> loadCommandApprovals(const std::string& runId,
                                                              std::string* error = nullptr) const;
     bool saveAppState(const std::string& key, const std::string& value, std::string* error = nullptr);
