@@ -309,6 +309,106 @@ void MainWindow::handleLlmEvents() {
     }
 }
 
+void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt) {
+    if (canonicalRoot.empty() || canonicalRoot == files_.workspaceRoot().string()) return;
+    if (llmBusy_ || hasPendingCommand_ || hasPendingWrite_) {
+        status_ = "Finish or cancel the active agent request before switching projects.";
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    if (!bypassDirtyPrompt && editor_.isDirty()) {
+        pendingProjectPath_ = canonicalRoot;
+        pendingOpenPath_.clear();
+        pendingClose_ = false;
+        status_ = "Unsaved editor changes. Save, discard, or cancel before switching projects.";
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+
+    const std::string previousRoot = files_.workspaceRoot().string();
+    saveDraft();
+    std::string error;
+    if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
+        status_ = "Cannot switch project: " + error;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    std::string projectId;
+    if (!store_.ensureProject(files_.workspaceRoot().string(), &projectId, &error)) {
+        std::string restoreError;
+        files_.setWorkspaceRoot(previousRoot, &restoreError);
+        std::string ignoredProjectId;
+        store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        status_ = "Cannot register project: " + error;
+        if (!restoreError.empty()) status_ += " | Restore failed: " + restoreError;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+
+    groups_ = store_.loadGroups(&error);
+    if (!error.empty()) {
+        std::string restoreError;
+        files_.setWorkspaceRoot(previousRoot, &restoreError);
+        std::string ignoredProjectId;
+        store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        status_ = "Cannot load project conversations: " + error;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    if (groups_.empty()) {
+        ChatGroup group;
+        group.id = makeId("group");
+        group.name = "Getting started";
+        group.expanded = true;
+        Chat chat;
+        chat.id = makeId("chat");
+        chat.groupId = group.id;
+        chat.title = "First conversation";
+        group.chats.push_back(chat);
+        if (!store_.saveGroup(group, &error) || !store_.saveChat(chat, &error)) {
+            status_ = "Project opened, but initial conversation could not be saved: " + error;
+        }
+        groups_.push_back(std::move(group));
+    }
+    activeGroupId_ = groups_.front().id;
+    activeChatId_ = groups_.front().chats.empty() ? std::string() : groups_.front().chats.front().id;
+    attachedFiles_.clear();
+    if (surface_) surface_->clearComposer();
+    draftDirty_ = false;
+    activeFile_.clear();
+    editor_.setText("", "text");
+    editor_.markSaved();
+    editorScrollLine_ = 0;
+    pendingProjectPath_.clear();
+    pendingOpenPath_.clear();
+    pendingOpenTextOverride_ = false;
+    pendingTextOverridePath_.clear();
+    refreshFileList();
+    status_ = "Switched project: " + files_.workspaceRoot().string();
+    if (fileListTruncated_) status_ += " | File listing truncated; see .syncflowignore.";
+    if (canvas_) canvas_->invalidate_all();
+}
+
+void MainWindow::cycleRecentProject() {
+    std::string error;
+    const auto projects = store_.listProjects(&error);
+    if (!error.empty()) {
+        status_ = "Cannot list recent projects: " + error;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    if (projects.size() < 2) {
+        status_ = "No other registered project. Set SYNCFLOW_WORKSPACE to open a new project folder.";
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    const std::string current = files_.workspaceRoot().string();
+    auto it = std::find_if(projects.begin(), projects.end(),
+                           [&](const auto& project) { return project.second == current; });
+    if (it == projects.end() || ++it == projects.end()) it = projects.begin();
+    switchProject(it->second);
+}
+
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
 void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {editor_.markSaved();status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
 void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDirtyPrompt){
