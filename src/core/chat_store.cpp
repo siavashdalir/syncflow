@@ -157,6 +157,7 @@ bool ChatStore::open(const std::string& path, std::string* error) {
 }
 void ChatStore::close() {
     if (db_) { sqlite3_close(db_); db_ = nullptr; }
+    activeProjectId_ = "default";
 }
 bool ChatStore::ensureSchema(std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
