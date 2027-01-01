@@ -3,11 +3,14 @@
             const int x = e.xbutton.x, y = e.xbutton.y;
             const bool composerHit = chatInput_.rect().contains(x, y);
             const bool searchHit = searchInput_.rect().contains(x, y);
+            const bool projectPathHit = projectPathEntryOpen_ && projectPathInput_.rect().contains(x, y);
             if (!composerHit) chatInput_.set_focused(false);
             if (!searchHit) searchInput_.set_focused(false);
+            if (!projectPathHit) projectPathInput_.set_focused(false);
         }
         if (chatInput_.handle_xevent(dpy, win, e)) return true;
         if (searchInput_.handle_xevent(dpy, win, e)) return true;
+        if (projectPathInput_.handle_xevent(dpy, win, e)) return true;
         return false;
     }
 
@@ -33,7 +36,7 @@
     }
 
     void handleKey(XKeyEvent& key, KeySym sym, const std::string& utf8) {
-        if (!owner_ || chatInput_.is_focused() || searchInput_.is_focused()) return;
+        if (!owner_ || chatInput_.is_focused() || searchInput_.is_focused() || projectPathInput_.is_focused()) return;
         if (sym == XK_Escape && projectMenuOpen_) { projectMenuOpen_ = false; owner_->canvas_->invalidate_all(); return; }
         const bool ctrl = (key.state & ControlMask) != 0;
         const bool shift = (key.state & ShiftMask) != 0;
