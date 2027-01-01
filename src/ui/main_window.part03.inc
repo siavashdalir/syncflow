@@ -205,9 +205,10 @@
         std::size_t chatCount = 0;
         for (const auto& group : owner_->groups_) chatCount += group.chats.size();
         const std::string overview = "Chats: " + std::to_string(chatCount) +
-            "  |  Project entries: " + std::to_string(owner_->fileList_.size()) +
+            "  |  Entries: " + std::to_string(owner_->fileList_.size()) +
             (owner_->fileListTruncated_ ? "+" : "") +
-            "  |  Agent tools: " + (owner_->projectTrusted_ ? "enabled" : "disabled");
+            "  |  Tools: " + (owner_->projectTrusted_ ? "enabled" : "disabled") +
+            "  |  Model: " + owner_->modelAlias_ + "/" + owner_->thinkLevel_;
         c.text_ellipsized_raw(x + 12, y + 55, w - 24, 14, overview, 8.2, t.text_muted);
         for (int i = 0; i < rows; ++i) {
             const auto& project = projectMenuItems_[(std::size_t)i];
