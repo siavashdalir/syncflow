@@ -80,7 +80,7 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
      for(size_t k=0;k<json_object_array_length(arr);++k){json_object* v=json_object_array_get_idx(arr,k);if(json_object_get_type(v)==json_type_string)argv.emplace_back(json_object_get_string(v));}
     const int commandId=nextCommandId_.fetch_add(1);
     {std::lock_guard<std::mutex> lock(approvalMutex_);pendingCommandId_=commandId;commandResolved_=false;commandApproved_=false;}
-    LlmEvent approval;approval.type=LlmEventType::CommandApproval;approval.commandId=commandId;approval.program=program;approval.arguments=argv;
+    LlmEvent approval;approval.type=LlmEventType::CommandApproval;approval.commandId=commandId;approval.program=program;approval.arguments=argv;approval.commandClassification=classifyCommand(program,argv,sandbox_?sandbox_->backendName():"unknown");
     approval.text="Command approval required: "+program;for(const auto& a:argv)approval.text+=" "+a;
     post(std::move(approval));
     bool approved=false;
