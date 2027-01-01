@@ -195,6 +195,15 @@ void MainWindow::handleLlmEvents() {
             approval.workingDirectory = files_.workspaceRoot().string();
             approval.sandboxProfile = sandbox_.backendName();
             approval.requestedAt = (std::int64_t)time(nullptr);
+            approval.riskLevel = event.commandClassification.riskLevel;
+            approval.destructive = event.commandClassification.destructive;
+            approval.networkCapable = event.commandClassification.networkCapable;
+            approval.credentialSensitive = event.commandClassification.credentialSensitive;
+            approval.longRunning = event.commandClassification.longRunning;
+            for (const auto& reason : event.commandClassification.reasons) {
+                if (!approval.riskReasons.empty()) approval.riskReasons += "\\n";
+                approval.riskReasons += reason;
+            }
             std::string persistenceError;
             if (!store_.createCommandApproval(approval, &persistenceError)) {
                 llm_.resolveCommandApproval(event.commandId, false);
@@ -206,6 +215,7 @@ void MainWindow::handleLlmEvents() {
                 pendingCommandText_ = event.text;
                 pendingCommandProgram_ = event.program;
                 pendingCommandArgs_ = event.arguments;
+                pendingCommandClassification_ = event.commandClassification;
                 hasPendingCommand_ = true;
                 recordRunEvent("command_approval_requested", approval.id + " " + event.text);
                 status_ = event.text + " — inspect and approve or reject in the status bar.";
@@ -267,6 +277,7 @@ void MainWindow::approveCommand(bool yes) {
     pendingCommandText_.clear();
     pendingCommandProgram_.clear();
     pendingCommandArgs_.clear();
+    pendingCommandClassification_ = CommandClassification{};
     if (canvas_) canvas_->invalidate_all();
 }
 void MainWindow::approveWrite(bool yes){
