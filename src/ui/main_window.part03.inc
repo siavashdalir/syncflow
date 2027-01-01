@@ -110,8 +110,8 @@
             std::replace(value.begin(), value.end(), '\t', ' ');
             return value;
         };
-        const std::string before = owner_->pendingOldContent_.empty()
-            ? "(new file)" : oneLine(owner_->pendingOldContent_);
+        const std::string before = owner_->pendingBaseExisted_
+            ? oneLine(owner_->pendingOldContent_) : "(new file)";
         const std::string after = oneLine(owner_->pendingContent_);
         c.text_ellipsized_raw(x + 12, y + 83, w - 24, 16, "Before: " + before,
                               8.7, t.text_muted);
