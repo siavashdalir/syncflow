@@ -172,6 +172,57 @@
             }
             return;
         }
+        if (directoryBrowserOpen_ && y >= 38) {
+            const int bx = 88, by = 38, bw = std::min(560, width_ - 36);
+            const int bh = std::min(560, height_ - 70);
+            const int listY = by + 76, footerY = by + bh - 46, rowH = 28;
+            const int visibleRows = std::max(1, (footerY - listY - 6) / rowH);
+            if (x >= bx && x < bx + bw && y >= by + 7 && y < by + 31) {
+                if (x >= bx + bw - 96) {
+                    const auto parent = browsePath_.parent_path();
+                    if (!parent.empty() && parent != browsePath_) {
+                        browsePath_ = parent;
+                        browseScroll_ = 0;
+                        refreshProjectDirectories();
+                    }
+                } else if (x >= bx + bw - 180) {
+                    const char* home = std::getenv("HOME");
+                    if (home && *home) {
+                        browsePath_ = home;
+                        browseScroll_ = 0;
+                        refreshProjectDirectories();
+                    }
+                }
+                owner_->canvas_->invalidate_all();
+                return;
+            }
+            if (x >= bx + 10 && x < bx + bw - 10 && y >= listY && y < footerY) {
+                const int row = (y - listY) / rowH;
+                const int index = browseScroll_ + row;
+                if (index >= 0 && index < (int)browseDirectories_.size()) {
+                    browsePath_ = browseDirectories_[(std::size_t)index];
+                    browseScroll_ = 0;
+                    refreshProjectDirectories();
+                }
+                owner_->canvas_->invalidate_all();
+                return;
+            }
+            if (y >= by + bh - 36 && y <= by + bh - 10) {
+                if (x >= bx + 10 && x < bx + 10 + (bw - 30) / 2) {
+                    const std::string path = browsePath_.string();
+                    directoryBrowserOpen_ = false;
+                    owner_->switchProject(path);
+                } else if (x >= bx + 20 + (bw - 30) / 2 && x < bx + bw - 10) {
+                    directoryBrowserOpen_ = false;
+                    projectMenuOpen_ = true;
+                }
+                owner_->canvas_->invalidate_all();
+                return;
+            }
+            if (x >= bx && x < bx + bw && y >= by && y < by + bh) return;
+            directoryBrowserOpen_ = false;
+            projectPathInput_.set_focused(false);
+        }
         if (projectMenuOpen_ && y >= 38) {
             const int menuX = 88, menuY = 38, menuW = 380, titleH = 27, rowH = 43;
             const int maxRows = std::max(1, (height_ - 110) / rowH);
@@ -191,7 +242,16 @@
                 }
             }
             if (x >= menuX && x < menuX + menuW && y >= footerY && y < footerY + 48) {
-                if (!projectPathEntryOpen_) {
+                if (!projectPathEntryOpen_ && x >= menuX + 20 + (menuW - 30) / 2) {
+                    const std::string current = owner_->files_.workspaceRoot().string();
+                    browsePath_ = current.empty() ? (std::getenv("HOME") ? std::getenv("HOME") : "/") : current;
+                    browseScroll_ = 0;
+                    refreshProjectDirectories();
+                    projectMenuOpen_ = false;
+                    projectPathEntryOpen_ = false;
+                    directoryBrowserOpen_ = true;
+                    projectPathInput_.set_focused(false);
+                } else if (!projectPathEntryOpen_) {
                     projectPathEntryOpen_ = true;
                     projectPathInput_.set_focused(true);
                 } else {
