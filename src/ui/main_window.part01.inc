@@ -90,7 +90,7 @@
             if(x>width_-220&&x<width_-160){
                 owner_->saveEditor();
                 if(!owner_->editor_.isDirty()){
-                    if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->pendingClose_=false;owner_->running_=false;}
+                    if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->editorRecoveryPath_.clear();owner_->pendingClose_=false;owner_->running_=false;}
                     else if(!owner_->pendingProjectPath_.empty()){
                         const std::string path=owner_->pendingProjectPath_;
                         owner_->pendingProjectPath_.clear();
@@ -107,12 +107,14 @@
                 else if(!owner_->pendingProjectPath_.empty()){
                     const std::string path=owner_->pendingProjectPath_;
                     owner_->store_.clearEditorRecovery(nullptr);
+                    owner_->editorRecoveryPath_.clear();
                     owner_->pendingProjectPath_.clear();
                     owner_->switchProject(path,true);
                 }else{
                     const std::string path=owner_->pendingOpenPath_;
                     const bool textOverride=owner_->pendingOpenTextOverride_;
                     owner_->store_.clearEditorRecovery(nullptr);
+                    owner_->editorRecoveryPath_.clear();
                     owner_->pendingOpenPath_.clear();owner_->pendingOpenTextOverride_=false;
                     owner_->openFile(path,textOverride,true);
                 }
