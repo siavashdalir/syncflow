@@ -169,7 +169,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 6;
+    constexpr int latestVersion = 7;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -330,6 +330,31 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v6 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=6", error, "SQLite schema v6 version update failed: ")) return false;
+    }
+
+    // Version 7 stores durable, project-scoped file write proposals.
+    if (currentVersion < 7) {
+        const char* ddl = R"SQL(
+ CREATE TABLE write_proposals(
+   id TEXT PRIMARY KEY,
+   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+   run_id TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+   chat_id TEXT REFERENCES chats(id) ON DELETE SET NULL,
+   file_path TEXT NOT NULL,
+   proposed_content TEXT NOT NULL,
+   base_content TEXT NOT NULL,
+   base_existed INTEGER NOT NULL DEFAULT 1 CHECK(base_existed IN (0,1)),
+   reason TEXT NOT NULL DEFAULT '',
+   status TEXT NOT NULL DEFAULT 'pending'
+     CHECK(status IN ('pending','approved','applied','rejected','stale','failed','unknown')),
+   created_at INTEGER NOT NULL,
+   resolved_at INTEGER
+ );
+ CREATE INDEX idx_write_proposals_project_status_created
+   ON write_proposals(project_id,status,created_at);
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v7 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=7", error, "SQLite schema v7 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
@@ -922,6 +947,95 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
     if (rc != SQLITE_DONE) err(error, db_, "Load command approvals failed: ");
     return approvals;
 }
+bool ChatStore::createWriteProposal(const WriteProposalRecord& proposal, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (proposal.id.empty() || proposal.runId.empty() || proposal.filePath.empty()) {
+        if (error) *error = "Write proposal requires an ID, run ID and file path.";
+        return false;
+    }
+    Statement owner(db_, "SELECT 1 FROM agent_runs WHERE id=? AND project_id=?");
+    if (!owner.ok() || !owner.text(1, proposal.runId) || !owner.text(2, activeProjectId_) ||
+        sqlite3_step(owner.p) != SQLITE_ROW) {
+        if (error) *error = "Write proposal run does not belong to the active project.";
+        return false;
+    }
+    if (!proposal.chatId.empty()) {
+        Statement chat(db_, "SELECT 1 FROM chats WHERE id=? AND project_id=?");
+        if (!chat.ok() || !chat.text(1, proposal.chatId) || !chat.text(2, activeProjectId_) ||
+            sqlite3_step(chat.p) != SQLITE_ROW) {
+            if (error) *error = "Write proposal chat does not belong to the active project.";
+            return false;
+        }
+    }
+    Statement q(db_, "INSERT INTO write_proposals(id,project_id,run_id,chat_id,file_path,proposed_content,"
+                     "base_content,base_existed,reason,status,created_at) VALUES(?,?,?,?,?,?,?,?,?,'pending',?)");
+    if (!q.ok() || !q.text(1, proposal.id) || !q.text(2, activeProjectId_) ||
+        !q.text(3, proposal.runId) ||
+        (proposal.chatId.empty() ? sqlite3_bind_null(q.p, 4) : !q.text(4, proposal.chatId)) ||
+        !q.text(5, proposal.filePath) || !q.text(6, proposal.proposedContent) ||
+        !q.text(7, proposal.baseContent) ||
+        sqlite3_bind_int(q.p, 8, proposal.baseExisted ? 1 : 0) != SQLITE_OK ||
+        !q.text(9, proposal.reason) ||
+        sqlite3_bind_int64(q.p, 10, proposal.createdAt ? proposal.createdAt : now()) != SQLITE_OK ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Create write proposal failed: "); return false;
+    }
+    return true;
+}
+
+bool ChatStore::resolveWriteProposal(const std::string& proposalId, const std::string& status,
+                                     std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (status != "approved" && status != "applied" && status != "rejected" &&
+        status != "stale" && status != "failed" && status != "unknown") {
+        if (error) *error = "Invalid write proposal status.";
+        return false;
+    }
+    Statement q(db_, "UPDATE write_proposals SET status=?,resolved_at=? WHERE id=? AND project_id=? "
+                     "AND status IN ('pending','approved')");
+    if (!q.ok() || !q.text(1, status) ||
+        sqlite3_bind_int64(q.p, 2, now()) != SQLITE_OK ||
+        !q.text(3, proposalId) || !q.text(4, activeProjectId_) ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Resolve write proposal failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Write proposal is no longer pending in the active project.";
+        return false;
+    }
+    return true;
+}
+
+std::vector<WriteProposalRecord> ChatStore::loadPendingWriteProposals(std::string* error) const {
+    std::vector<WriteProposalRecord> proposals;
+    if (!db_) { if (error) *error = "Database is not open."; return proposals; }
+    Statement q(db_, "SELECT id,run_id,COALESCE(chat_id,''),file_path,proposed_content,base_content,"
+                     "reason,status,base_existed,created_at,COALESCE(resolved_at,0) "
+                     "FROM write_proposals WHERE project_id=? AND status='pending' ORDER BY created_at,id");
+    if (!q.ok() || !q.text(1, activeProjectId_)) {
+        err(error, db_, "Prepare pending write proposal query failed: "); return proposals;
+    }
+    for (;;) {
+        const int rc = sqlite3_step(q.p);
+        if (rc == SQLITE_DONE) break;
+        if (rc != SQLITE_ROW) { err(error, db_, "Load pending write proposals failed: "); proposals.clear(); return proposals; }
+        WriteProposalRecord proposal;
+        proposal.id = col(q.p, 0);
+        proposal.runId = col(q.p, 1);
+        proposal.chatId = col(q.p, 2);
+        proposal.filePath = col(q.p, 3);
+        proposal.proposedContent = col(q.p, 4);
+        proposal.baseContent = col(q.p, 5);
+        proposal.reason = col(q.p, 6);
+        proposal.status = col(q.p, 7);
+        proposal.baseExisted = sqlite3_column_int(q.p, 8) != 0;
+        proposal.createdAt = sqlite3_column_int64(q.p, 9);
+        proposal.resolvedAt = sqlite3_column_int64(q.p, 10);
+        proposals.push_back(std::move(proposal));
+    }
+    return proposals;
+}
+
 bool ChatStore::saveAppState(const std::string& key, const std::string& value, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Statement q(db_, "INSERT INTO app_state(key,value,updated_at) VALUES(?,?,?) "
