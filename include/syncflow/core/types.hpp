@@ -84,6 +84,19 @@ struct CommandApprovalRecord {
     std::int64_t decidedAt = 0;
     std::int64_t completedAt = 0;
 };
+struct WriteProposalRecord {
+    std::string id;
+    std::string runId;
+    std::string chatId;
+    std::string filePath;
+    std::string proposedContent;
+    std::string baseContent;
+    std::string reason;
+    std::string status = "pending";
+    bool baseExisted = true;
+    std::int64_t createdAt = 0;
+    std::int64_t resolvedAt = 0;
+};
 struct EditorRecoveryRecord {
     std::string filePath;
     std::string bufferContent;
