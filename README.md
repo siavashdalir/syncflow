@@ -75,7 +75,7 @@ Hydrogen, Carbon, Neon and Argon are workspace aliases from the source design. T
 
 ## Sandbox configuration
 
-Bubblewrap is the default and fails closed when unavailable or when namespace creation fails. To use an already configured Incus instance instead:
+Bubblewrap is the default and fails closed when unavailable or when namespace creation fails. Sandboxed commands receive a cleared, minimal environment; the host launcher does not pass the Gemini API key, display variables or SSH agent socket, and inherited host file descriptors are closed before execution. To use an already configured Incus instance instead:
 
 ```bash
 export SYNCFLOW_SANDBOX=incus
