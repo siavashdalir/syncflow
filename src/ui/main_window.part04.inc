@@ -422,10 +422,12 @@ void MainWindow::cycleRecentProject() {
         return;
     }
     const std::string current = files_.workspaceRoot().string();
-    auto it = std::find_if(projects.begin(), projects.end(),
-                           [&](const auto& project) { return project.second == current; });
-    if (it == projects.end() || ++it == projects.end()) it = projects.begin();
-    switchProject(it->second);
+    // listProjects is newest-first. Pick the least-recently-used other root;
+    // after it is opened it moves to the front, so repeated clicks visit every
+    // registered project instead of oscillating between the two newest roots.
+    const auto& candidate = projects.back().second == current
+        ? projects[projects.size() - 2] : projects.back();
+    switchProject(candidate.second);
 }
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
