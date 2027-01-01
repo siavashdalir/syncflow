@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `2e00958d35ed37ff21374ab575282fae3008b3d4`
+**Latest repository head inspected:** `37bc2946b7d68c49c9252ec9067ed31fad2ade09`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `2e00958d35ed37ff21374ab575282fae3008b3d4`.
+- Latest commit at handoff: `37bc2946b7d68c49c9252ec9067ed31fad2ade09`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -231,6 +231,29 @@ Limitations:
 - Cancellation is cooperative and process-group based; kernel tasks stuck in uninterruptible sleep may not terminate promptly.
 
 
+
+### 3.8 Startup recovery for interrupted agent work — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Added `RecoverySummary` and `recoverInterruptedState()`.
+  - In one SQLite transaction, stale pending approvals become cancelled, allowed commands whose execution was still marked running become unknown (not falsely successful/failed), and queued/running agent runs become failed.
+  - Append recovery events to each affected run timeline using the next sequence number.
+  - Recovery is idempotent; a second pass should report zero changes.
+- `src/ui/main_window.part04.inc`, `include/syncflow/ui/main_window.hpp`
+  - Acquire an exclusive `flock` on a database-adjacent lock file before recovery. A second SyncFlow process using the same database fails startup rather than treating another process's active run as interrupted.
+  - Fail startup if the database cannot be opened, the lock cannot be acquired, or recovery cannot be committed.
+  - Show a concise recovery summary in the status bar.
+- `tests/test_core.cpp`
+  - Added recovery coverage for stale pending approvals, running command results, interrupted runs, recovery timeline events and idempotence.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- The lock is process-local to the database path; older builds that do not use the lock are not coordinated.
+- Recovery marks a command result unknown when the process stopped before its output was persisted. It cannot reconstruct the actual external side effects.
+- Startup recovery and single-instance locking have not yet completed CI validation.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -355,18 +378,35 @@ All commits are on `main`:
 | `9adabdf95d76b2fe5781ea6829cfa1b07f7dada5` | Document user-facing process-group cancellation |
 | `dcd1a3f1c5cc880ee9eb673adf179ce279f7318a` | Document sandbox cancellation behavior and limitations |
 | `2e00958d35ed37ff21374ab575282fae3008b3d4` | Document active model and sandbox cancellation |
+| `f6f7c5608bdd8b67e26d15d54592bc439f9d3960` | Add startup recovery summary record |
+| `7e7e1e853fde64a4fed8c0b4ff780cdd88a65529` | Expose recovery of interrupted runs and command approvals |
+| `8139a9bd18f3508fdeabdaab099f5d46903fec30` | Include standard size type for recovery summary |
+| `037a6b9c6cb616fc6d0031519b3d67149fb00fc9` | Recover stale runs and approvals with durable timeline events |
+| `c806ea59fc856f6e14b1075a01c8e7da15621f59` | Run durable recovery for interrupted agent work at startup |
+| `1b3a9599a3524a4b8fd54d538d51526b01c89af9` | Fix recovery test run event initialization |
+| `267d6a54efd8650502c49508f1d6c063d3318c8d` | Track exclusive workspace database instance lock |
+| `a09aafd0d72dd766b3e77dea6ab18be3a69b8a20` | Include advisory file locking for single-instance database ownership |
+| `287a672acca9ba66c09ba78eca269fa6754df454` | Lock the database to one application instance before recovery |
+| `f53d2bde9ed2cd6ea34a94f21cbae508cb3274d0` | Include database instance lock and diagnostic declarations |
+| `2f5ffeb0bea8f3466633b2ab9213080d71dbf70f` | Fix newline escapes in instance lock diagnostics |
+| `e4c5063f91d9a9acf8d5bd3062f5bbb051e9cf8a` | Fail startup when durable run database is unavailable |
+| `723331986c9fafbc2c87f3f9504b4c2b9818e957` | Fix database diagnostic newline escape |
+| `c760ea74b54e1937c87a5f0390af06e1a4620b12` | Document startup recovery and single-instance database ownership |
+| `ae3c685bf27143d823fc0abd182340f63fd39d04` | Document exclusive database lock and interrupted-state recovery |
+| `982e9a89beae114e2fb20735d21c8f7daeafbe06` | Document single-instance lock and interrupted-run recovery |
+| `37bc2946b7d68c49c9252ec9067ed31fad2ade09` | Fail startup when interrupted-run recovery cannot be committed |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: cancellation implementation CI-validated; final message/documentation updates pending.**
+**Current batch: cancellation CI-validated; startup recovery pending.**
 
-- GitHub Actions run #130 / ID `53167236018` passed Configure, Build and Test for commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`, including schema v4 and command-result persistence.
 - GitHub Actions run #147 / ID `53167526375` passed Configure, Build and Test for commit `480423218b4a4fc39e39fc46821fca019a9c6d0e`, including process-group cancellation, native Cancel control, cancellation persistence and the fake-launcher cancellation test.
-- GitHub Actions run #148 / ID `53167585948` was observed in progress for commit `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7`; no result is available yet. The change only adds a cancellation message to captured stderr.
-- No local build/test was run. The above CI evidence is limited to the exact commits listed.
+- GitHub Actions run #148 / ID `53167585948` passed Configure, Build and Test for commit `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7`, including cancellation result messaging.
+- GitHub Actions run #166 / ID `53167867869` was observed in progress for commit `723331986c9fafbc2c87f3f9504b4c2b9818e957`; no result is available yet. This run includes the initial startup recovery and single-instance lock implementation, but not the final fail-closed recovery branch commit `37bc2946b7d68c49c9252ec9067ed31fad2ade09`.
+- No local build/test was run. Do not claim startup recovery or lock changes passed until CI completes for the latest head.
 
-The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize crash-safe worker-side result persistence, startup reconciliation of stale running approvals, Incus cancellation verification, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize startup recovery tests and lock behavior, crash-safe worker-side result persistence, Incus cancellation verification, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
