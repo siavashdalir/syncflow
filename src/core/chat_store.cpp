@@ -366,6 +366,28 @@ bool ChatStore::updateRun(const std::string& runId, const std::string& status,
     if (sqlite3_changes(db_) != 1) { if (error) *error = "Agent run does not exist."; return false; }
     return true;
 }
+std::optional<AgentRunRecord> ChatStore::loadRun(const std::string& runId,
+                                                           std::string* error) const {
+    if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
+    Statement q(db_, "SELECT id,chat_id,project_id,model_alias,status,started_at,finished_at,error "
+                     "FROM agent_runs WHERE id=?");
+    if (!q.ok() || !q.text(1, runId)) {
+        err(error, db_, "Load agent run failed: "); return std::nullopt;
+    }
+    const int rc = sqlite3_step(q.p);
+    if (rc == SQLITE_DONE) return std::nullopt;
+    if (rc != SQLITE_ROW) { err(error, db_, "Load agent run failed: "); return std::nullopt; }
+    AgentRunRecord run;
+    run.id = col(q.p, 0);
+    run.chatId = col(q.p, 1);
+    run.projectId = col(q.p, 2);
+    run.modelAlias = col(q.p, 3);
+    run.status = col(q.p, 4);
+    run.startedAt = sqlite3_column_int64(q.p, 5);
+    run.finishedAt = sqlite3_column_type(q.p, 6) == SQLITE_NULL ? 0 : sqlite3_column_int64(q.p, 6);
+    run.error = col(q.p, 7);
+    return run;
+}
 bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     if (event.runId.empty() || event.eventType.empty() || event.sequence < 0) {
