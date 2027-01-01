@@ -284,6 +284,7 @@ void MainWindow::approveCommand(bool yes) {
         // worker only with a denial so the command cannot execute.
         llm_.resolveCommandApproval(commandId, false);
         store_.resolveCommandApproval(approvalId, "cancelled", (std::int64_t)time(nullptr), nullptr);
+        activeApprovalId_.clear();
         status_ = "Command denied because its decision could not be persisted: " + persistenceError;
         recordRunEvent("command_approval_persistence_failed", persistenceError);
     } else if (accepted) {
@@ -291,6 +292,7 @@ void MainWindow::approveCommand(bool yes) {
         status_ = yes ? "Command approved; executing in sandbox." : "Command rejected; model will be informed.";
         if (!yes) activeApprovalId_.clear();
     } else {
+        activeApprovalId_.clear();
         status_ = "Command approval is no longer pending.";
     }
     hasPendingCommand_ = false;
