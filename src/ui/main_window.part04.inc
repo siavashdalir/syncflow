@@ -585,6 +585,17 @@ void MainWindow::relinkProject(const std::string& oldCanonicalRoot,
 
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
+void MainWindow::saveEditorState() {
+    if (activeFile_.empty()) return;
+    ProjectEditorState state;
+    state.activeFile = activeFile_;
+    state.caretOffset = static_cast<std::int64_t>(editor_.caret());
+    state.scrollLine = std::max(0, editorScrollLine_);
+    std::string error;
+    if (!store_.saveEditorState(state, &error) && !error.empty())
+        status_ = "Could not save project editor position: " + error;
+}
+
 void MainWindow::saveEditor(){
     if(activeFile_.empty()){status_="No file open.";return;}
     std::string error;
@@ -605,6 +616,7 @@ void MainWindow::saveEditor(){
         }
         refreshFileList();
         if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+        saveEditorState();
     }
     canvas_->invalidate_all();
 }
@@ -638,6 +650,7 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
         return;
     }
     pendingTextOverridePath_.clear();
+    if (!activeFile_.empty() && activeFile_ != p) saveEditorState();
     activeFile_=p;
     refreshFileList();
     editor_.setText(*data,languageFor(p));
@@ -652,6 +665,7 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";
     if(textOverride)status_+=" | explicit text override";
     if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+    saveEditorState();
     canvas_->invalidate_all();
 }
 void MainWindow::selectChat(const std::string&g,const std::string&c){if(!saveDraft())return;activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
