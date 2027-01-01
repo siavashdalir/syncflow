@@ -110,8 +110,10 @@
                     if(owner_->pendingClose_){owner_->pendingClose_=false;owner_->running_=false;}
                     else if(!owner_->pendingProjectPath_.empty()){
                         const std::string path=owner_->pendingProjectPath_;
+                        const std::string oldRoot=owner_->pendingRelinkPath_;
                         owner_->pendingProjectPath_.clear();
-                        owner_->switchProject(path,true);
+                        if(!oldRoot.empty())owner_->relinkProject(oldRoot,path,true);
+                        else owner_->switchProject(path,true);
                     }else{
                         const std::string path=owner_->pendingOpenPath_;
                         const bool textOverride=owner_->pendingOpenTextOverride_;
@@ -123,10 +125,12 @@
                 if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->pendingClose_=false;owner_->running_=false;}
                 else if(!owner_->pendingProjectPath_.empty()){
                     const std::string path=owner_->pendingProjectPath_;
+                    const std::string oldRoot=owner_->pendingRelinkPath_;
                     owner_->store_.clearEditorRecovery(nullptr);
                     owner_->editorRecoveryPath_.clear();
                     owner_->pendingProjectPath_.clear();
-                    owner_->switchProject(path,true);
+                    if(!oldRoot.empty())owner_->relinkProject(oldRoot,path,true);
+                    else owner_->switchProject(path,true);
                 }else{
                     const std::string path=owner_->pendingOpenPath_;
                     const bool textOverride=owner_->pendingOpenTextOverride_;
@@ -136,7 +140,7 @@
                     owner_->openFile(path,textOverride,true);
                 }
             }else if(x>width_-78){
-                owner_->pendingClose_=false;owner_->pendingOpenPath_.clear();owner_->pendingProjectPath_.clear();owner_->pendingOpenTextOverride_=false;
+                owner_->pendingClose_=false;owner_->pendingOpenPath_.clear();owner_->pendingProjectPath_.clear();owner_->pendingRelinkPath_.clear();owner_->pendingOpenTextOverride_=false;
                 owner_->status_="Unsaved changes retained; action cancelled.";
                 owner_->canvas_->invalidate_all();
             }
