@@ -56,11 +56,11 @@ int openRegularFile(int rootFd, const std::string& raw, std::string* error) {
     struct open_how how{};
     how.flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW;
     how.resolve = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS;
-    int fd = static_cast<int>(::syscall(SYS_openat2, rootFd, raw.c_str(), &how, sizeof(how)));
-    if (fd >= 0) {
+    int secureFd = static_cast<int>(::syscall(SYS_openat2, rootFd, raw.c_str(), &how, sizeof(how)));
+    if (secureFd >= 0) {
         struct stat st{};
-        if (::fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) return fd;
-        ::close(fd); setError(error, "File is not a regular file."); return -1;
+        if (::fstat(secureFd, &st) == 0 && S_ISREG(st.st_mode)) return secureFd;
+        ::close(secureFd); setError(error, "File is not a regular file."); return -1;
     }
     if (errno != ENOSYS && errno != EINVAL && errno != E2BIG) {
         setError(error, "Secure project file open failed: " + std::string(std::strerror(errno)));
