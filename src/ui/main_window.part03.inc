@@ -60,6 +60,24 @@
         const auto& t=theme::active_tokens();Chat* chat=activeChat();if(!chat||chat->messages.empty()){drawRaw(c,r.x+8,r.y+20,"No messages yet. Attach project files and send a request.",11,t.text_muted);return;}
         int lineY=r.y+15;for(const auto&m:chat->messages){Color edge=m.role=="user"?t.accent:t.success;c.fill_rect(r.x,lineY-11,3,full?52:38,edge);drawRaw(c,r.x+11,lineY,m.role=="user"?"You":"AI",10.5,edge,true);std::string text=m.text;size_t pos=0;int lines=0;while(pos<text.size()&&lines<(full?5:2)){size_t e=text.find('\n',pos);if(e==std::string::npos)e=text.size();std::string l=text.substr(pos,e-pos);c.text_ellipsized_raw(r.x+44,lineY-1,r.w-52,18,l,10.5,t.text_primary);lineY+=17;pos=e+1;++lines;}if(!m.changedFiles.empty())c.text_ellipsized_raw(r.x+44,lineY,r.w-52,16,"Changed: "+m.changedFiles.front(),9.5,t.success);lineY+=full?18:5;if(lineY>r.y+r.h-20)break;}
     }
+    void drawCommandApproval(fw::Cairo& c){
+        const auto& t=theme::active_tokens();
+        const int w=std::min(width_-40,760), x=(width_-w)/2, y=48, h=std::min(220,height_-100);
+        c.fill_stroke_rounded_rect(x,y,w,h,8,t.surface_elevated,t.accent,1.5);
+        drawRaw(c,x+14,y+23,"COMMAND APPROVAL REQUIRED",12,t.accent,true);
+        drawRaw(c,x+14,y+47,"Executable: "+owner_->pendingCommandProgram_,10.5,t.text_primary,true);
+        int line=y+67;
+        drawRaw(c,x+14,line,"Arguments:",10,t.text_secondary,true);line+=17;
+        for(std::size_t i=0;i<owner_->pendingCommandArgs_.size()&&line<y+h-52;++i,line+=17){
+            c.text_ellipsized_raw(x+22,line-12,w-44,16,"["+std::to_string(i)+"] "+owner_->pendingCommandArgs_[i],9.5,t.text_primary);
+        }
+        line+=2;
+        c.text_ellipsized_raw(x+14,line-12,w-28,16,"Working directory: "+owner_->files_.workspaceRoot().string(),9.5,t.text_secondary);
+        line+=17;
+        const std::string backend=owner_->sandbox_.backendName();
+        c.text_ellipsized_raw(x+14,line-12,w-28,16,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",9.0,t.text_secondary);
+        drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.5,t.accent,true);
+    }
     void drawStatus(fw::Cairo& c,int y){const auto&t=theme::active_tokens();c.fill_rect(0,y,width_,18,t.surface_taskbar);drawRaw(c,8,y+13,owner_->status_,9.5,t.text_muted);if(owner_->hasPendingCommand_){drawButton(c,{width_-150,y-2,70,18},"Allow",true);drawButton(c,{width_-74,y-2,66,18},"Deny");}else if(owner_->hasPendingWrite_){drawButton(c,{width_-150,y-2,70,18},"Approve",true);drawButton(c,{width_-74,y-2,66,18},"Reject");}}
 
     void clickGlobalBar(int x,int y){if(x>width_-420&&x<width_-305){static const std::array<const char*,4> a{"hydrogen","carbon","neon","argon"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->modelAlias_==p;});owner_->modelAlias_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-305&&x<width_-195){static const std::array<const char*,4>a{"low","medium","high","ultra"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->thinkLevel_==p;});owner_->thinkLevel_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-190&&x<width_-100){owner_->status_=owner_->sandbox_.isAvailable()?"Sandbox ready: "+owner_->sandbox_.backendName():"Sandbox unavailable: install bubblewrap or configure Incus";}else{moduleManager_=!moduleManager_;}owner_->canvas_->invalidate_all();}
