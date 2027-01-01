@@ -172,8 +172,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         currentVersion = 1;
     }
 
-    // Version 2 introduces durable run/event/command-approval storage. Runtime
-    // integration is deliberately separate from the schema migration.
+    // Version 2 introduces durable run/event/command-approval storage.
     if (currentVersion < 2) {
         const char* ddl = R"SQL(
  CREATE TABLE agent_runs(
@@ -214,6 +213,7 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v2 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=2", error, "SQLite schema v2 version update failed: ")) return false;
+        currentVersion = 2;
     }
 
     // Version 3 stores the risk classification that was shown when the user
