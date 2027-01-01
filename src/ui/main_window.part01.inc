@@ -31,6 +31,7 @@
         if (chatUndocked_) drawUndockedChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
         else drawFloatingChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
         drawProjectMenu(c);
+        drawWriteProposalReview(c);
         drawStatus(c, height_ - 18);
         if(owner_->hasPendingCommand_)drawCommandApproval(c);
     }
