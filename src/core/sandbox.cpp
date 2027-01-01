@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cerrno>
 #include <chrono>
+#include <climits>
 #include <csignal>
 #include <cstdlib>
 #include <cstring>
@@ -82,7 +83,7 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int
  struct rlimit inheritedFiles{};
  rlim_t closeLimit=65536;
  if(::getrlimit(RLIMIT_NOFILE,&inheritedFiles)==0&&inheritedFiles.rlim_cur!=RLIM_INFINITY)
-  closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(UINT32_MAX));
+  closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(INT_MAX));
 
  int outPipe[2],errPipe[2];
  if(::pipe2(outPipe,O_CLOEXEC)!=0){result.standardError=std::strerror(errno);return result;}
@@ -90,11 +91,11 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int
 
  const pid_t pid=::fork();
  if(pid==0){
-  ::setpgid(0,0);
-  ::dup2(outPipe[1],STDOUT_FILENO);
-  ::dup2(errPipe[1],STDERR_FILENO);
+  if(::setpgid(0,0)!=0)_exit(126);
+  if(::dup2(outPipe[1],STDOUT_FILENO)<0||::dup2(errPipe[1],STDERR_FILENO)<0)_exit(126);
   const int nullfd=::open("/dev/null",O_RDONLY);
-  if(nullfd>=0){::dup2(nullfd,STDIN_FILENO);::close(nullfd);}
+  if(nullfd<0||::dup2(nullfd,STDIN_FILENO)<0)_exit(126);
+  ::close(nullfd);
 
   const struct rlimit cpu{static_cast<rlim_t>(std::max(1,timeoutMs/1000+3)),
                           static_cast<rlim_t>(std::max(2,timeoutMs/1000+5))};
@@ -102,15 +103,13 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int
   const struct rlimit files{256,256};
   const struct rlimit fsize{512ULL*1024*1024,512ULL*1024*1024};
 #if defined(SYS_prlimit64)
-  ::syscall(SYS_prlimit64,0,RLIMIT_CPU,&cpu,nullptr);
-  ::syscall(SYS_prlimit64,0,RLIMIT_CORE,&core,nullptr);
-  ::syscall(SYS_prlimit64,0,RLIMIT_NOFILE,&files,nullptr);
-  ::syscall(SYS_prlimit64,0,RLIMIT_FSIZE,&fsize,nullptr);
+  if(::syscall(SYS_prlimit64,0,RLIMIT_CPU,&cpu,nullptr)!=0||
+     ::syscall(SYS_prlimit64,0,RLIMIT_CORE,&core,nullptr)!=0||
+     ::syscall(SYS_prlimit64,0,RLIMIT_NOFILE,&files,nullptr)!=0||
+     ::syscall(SYS_prlimit64,0,RLIMIT_FSIZE,&fsize,nullptr)!=0)_exit(126);
 #else
-  ::setrlimit(RLIMIT_CPU,&cpu);
-  ::setrlimit(RLIMIT_CORE,&core);
-  ::setrlimit(RLIMIT_NOFILE,&files);
-  ::setrlimit(RLIMIT_FSIZE,&fsize);
+  if(::setrlimit(RLIMIT_CPU,&cpu)!=0||::setrlimit(RLIMIT_CORE,&core)!=0||
+     ::setrlimit(RLIMIT_NOFILE,&files)!=0||::setrlimit(RLIMIT_FSIZE,&fsize)!=0)_exit(126);
 #endif
   // Do not leak the X11 connection, LLM wake pipe, SQLite descriptors or any
   // other host descriptors into the sandbox launcher or its child process.
