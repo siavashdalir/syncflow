@@ -540,6 +540,8 @@ Verified project persistence and recent-project switching commits:
 - `db5437c0bcf6dbf643182e61fb6ce73d56eca36d` — document compare-before-write architecture.
 - `cd9ba03d2bc1e17a8667b7219a4cb3eb3a4a1dce` — document residual external-writer race.
 - `fe0617f5a5a166e39254ceb5015f08d4d9175942` — record latest proposal preview and CAS validation state.
+- `c7740651b6fd2beb6e60405d0bbc21650ca1553c` — update handout with compare-before-write hardening.
+- `751be14d5ea1a1d27c0aef2482b29aec3e589cda` — record successful compare-before-write CI validation.
 
 
 - `d2d26b2daa71b0bf642eed09cb3116c0cc0faa2b` — document schema v7 proposal storage.
