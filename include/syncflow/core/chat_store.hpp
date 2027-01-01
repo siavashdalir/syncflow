@@ -3,6 +3,7 @@
 #include <sqlite3.h>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace syncflow {
@@ -16,6 +17,7 @@ public:
     void close();
     bool ensureSchema(std::string* error = nullptr);
     bool ensureProject(const std::string& canonicalRoot, std::string* projectId = nullptr, std::string* error = nullptr);
+    std::vector<std::pair<std::string, std::string>> listProjects(std::string* error = nullptr) const;
     std::string activeProjectId() const { return activeProjectId_; }
     std::vector<ChatGroup> loadGroups(std::string* error = nullptr) const;
     bool saveGroup(const ChatGroup& group, std::string* error = nullptr);
