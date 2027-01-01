@@ -1,6 +1,7 @@
 #pragma once
 #include "syncflow/core/types.hpp"
 #include <sqlite3.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,8 @@ public:
     bool updateRun(const std::string& runId, const std::string& status,
                    std::int64_t finishedAt = 0, const std::string& errorText = {},
                    std::string* error = nullptr);
+    std::optional<AgentRunRecord> loadRun(const std::string& runId,
+                                          std::string* error = nullptr) const;
     bool appendRunEvent(const RunEventRecord& event, std::string* error = nullptr);
     std::vector<RunEventRecord> loadRunEvents(const std::string& runId,
                                                std::string* error = nullptr) const;
