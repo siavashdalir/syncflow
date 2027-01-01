@@ -444,8 +444,32 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     if (surface_) surface_->clearComposer();
     draftDirty_ = false;
     activeFile_.clear();
+    editorBaseContent_.clear();
     editor_.setText("", "text");
     editor_.markSaved();
+    editorRecoveryStateId_ = editor_.stateId();
+    editorRecoveryPending_ = false;
+    std::string recoveryError;
+    auto recovery = store_.loadEditorRecovery(&recoveryError);
+    if (recovery && recovery->baseExisted) {
+        FileReadOptions recoveryOptions;
+        recoveryOptions.maxBytes = 16 * 1024 * 1024;
+        std::string diskError;
+        auto diskContent = files_.readFile(recovery->filePath, &diskError, recoveryOptions);
+        if (diskContent && *diskContent == recovery->baseContent) {
+            activeFile_ = recovery->filePath;
+            editorBaseContent_ = recovery->baseContent;
+            editor_.setText(recovery->bufferContent, languageFor(activeFile_));
+            editor_.markDirty();
+            editorRecoveryStateId_ = editor_.stateId();
+            projectWarning = " | Restored unsaved editor content for " + activeFile_;
+        } else {
+            projectWarning = " | Recovery snapshot retained for " + recovery->filePath +
+                " because the disk file changed or could not be read.";
+        }
+    } else if (!recoveryError.empty()) {
+        projectWarning = " | Editor recovery lookup failed: " + recoveryError;
+    }
     editorScrollLine_ = 0;
     pendingProjectPath_.clear();
     pendingOpenPath_.clear();
