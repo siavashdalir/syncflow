@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`
+**Latest repository head inspected:** `2512530ae9096ffeb5006f0b2261898dace0832b`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`.
+- Latest commit at handoff: `2512530ae9096ffeb5006f0b2261898dace0832b`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -312,16 +312,18 @@ All commits are on `main`:
 | `d8748a63f9d34b8f0ffac99849aa173d1fa27d5d` | Expect schema v4 after v2 upgrade |
 | `21997338ae52fba19fe5c8ca3ab6bc714a450c1c` | Use a v2-shaped approval table in migration test |
 | `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6` | Test timed-out command execution result persistence |
+| `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: previous CI passed; schema v4 command-result changes pending.**
+**Current batch: CI-validated through the latest code commit.**
 
-- GitHub Actions run #112 / ID `53166946541` passed Configure, Build and Test for commit `4bfd735390e828e30c977c23f97ac11184ab81c4`. This included sandbox process-launch/environment hardening, symlink-substitution stress coverage, schema v3 and command risk classification.
-- GitHub Actions run #129 / ID `53167206060` was observed in progress for commit `21997338ae52fba19fe5c8ca3ab6bc714a450c1c`. It includes the schema v4 code and core result tests available at that head, but not the final timeout assertion commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`. No result is available yet.
-- No local build/test was run. Do not claim the latest schema v4/test additions have passed until CI or local validation confirms them.
+- GitHub Actions run #112 / ID `53166946541` passed Configure, Build and Test for commit `4bfd735390e828e30c977c23f97ac11184ab81c4`, covering sandbox process-launch/environment hardening, symlink-substitution stress coverage, schema v3 and command risk classification.
+- GitHub Actions run #129 / ID `53167206060` passed Configure, Build and Test for commit `21997338ae52fba19fe5c8ca3ab6bc714a450c1c`, covering the first schema v4 and command-result persistence tests.
+- GitHub Actions run #130 / ID `53167236018` passed Configure, Build and Test for commit `0a95fedb7675d2fccf2f8027a8ead70b88fc9eb6`, including the timeout-result regression test. This is the latest code commit before the documentation-only README/handout updates.
+- No local build/test was run. CI validation is verified for the above commit; do not generalize beyond it.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize schema v4 migration and result persistence tests, worker/UI result ordering, crash recovery after execution, active process cancellation, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize crash-safe worker-side result persistence, active process cancellation, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
