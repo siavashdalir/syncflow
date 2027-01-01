@@ -82,7 +82,7 @@ SandboxResult SandboxRunner::run(const std::string& workspace,const std::string&
 SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,const std::vector<std::string>& environment,int timeoutMs,std::size_t outputLimit,const std::atomic<bool>* cancelFlag)const {
  SandboxResult result;
  if(argv.empty()){result.standardError="Empty sandbox command.";return result;}
- if(cancelFlag&&cancelFlag->load()){result.cancelled=true;return result;}
+ if(cancelFlag&&cancelFlag->load()){result.cancelled=true;result.standardError="Sandbox process cancelled before launch.";return result;}
 
  // Resolve PATH and construct argv in the parent. The child of a multithreaded
  // process must not allocate, use stdio, or call PATH-searching exec wrappers.
