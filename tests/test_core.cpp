@@ -184,14 +184,14 @@ int main() {
 
     auto contents = files.readFile("a.txt", &error);
     assert(contents && *contents == "safe");
-    { std::ofstream binary(temp / "binary.dat", std::ios::binary); binary.write("a\\0b", 3); }
+    { std::ofstream binary(temp / "binary.dat", std::ios::binary); binary.write("a\0b", 3); }
     auto rejectedBinary = files.readFile("binary.dat", &error);
     assert(!rejectedBinary && error.find("binary data") != std::string::npos);
     FileReadOptions binaryOverride;
     binaryOverride.maxBytes = 16;
     binaryOverride.allowBinary = true;
     auto allowedBinary = files.readFile("binary.dat", &error, binaryOverride);
-    assert(allowedBinary && allowedBinary->size() == 3 && (*allowedBinary)[1] == '\\0');
+    assert(allowedBinary && allowedBinary->size() == 3 && (*allowedBinary)[1] == '\0');
     { std::ofstream large(temp / "large.txt"); large << std::string(256, 'x'); }
     FileReadOptions smallLimit;
     smallLimit.maxBytes = 64;
