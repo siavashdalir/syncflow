@@ -414,8 +414,8 @@ void MainWindow::handleLlmEvents() {
     }
 }
 
-void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt) {
-    if (canonicalRoot.empty() || canonicalRoot == files_.workspaceRoot().string()) return;
+void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirtyPrompt, bool forceReload) {
+    if (canonicalRoot.empty() || (!forceReload && canonicalRoot == files_.workspaceRoot().string())) return;
     if (llmBusy_ || hasPendingCommand_ || hasPendingWrite_) {
         status_ = "Finish or cancel the active agent request before switching projects.";
         if (canvas_) canvas_->invalidate_all();
@@ -435,7 +435,8 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     if (!saveDraft()) return;
     std::string error;
     if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
-        status_ = "Cannot switch project: " + error;
+        pendingRelinkPath_ = canonicalRoot;
+        status_ = "Cannot open this project root: " + error + " | Use Relink project to choose its moved folder.";
         if (canvas_) canvas_->invalidate_all();
         return;
     }
@@ -529,15 +530,57 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     }
     editorScrollLine_ = 0;
     pendingProjectPath_.clear();
+    pendingRelinkPath_.clear();
     pendingOpenPath_.clear();
     pendingOpenTextOverride_ = false;
     pendingTextOverridePath_.clear();
     refreshFileList();
+    std::string proposalError;
+    pendingWriteQueue_ = store_.loadPendingWriteProposals(&proposalError);
+    activatePendingWrite();
+    if (!proposalError.empty()) projectWarning += " | Pending proposals could not be loaded: " + proposalError;
+    else if (hasPendingWrite_) projectWarning += " | Restored " + std::to_string(pendingWriteQueue_.size()) + " pending proposal(s).";
     status_ = "Switched project: " + files_.workspaceRoot().string() + projectWarning;
     if (!projectTrusted_) status_ += " | Project untrusted; agent tools are disabled until you trust it.";
-    if (!store_.activeProjectTrusted()) status_ += " | Project untrusted; agent tools are disabled until you trust it.";
     if (fileListTruncated_) status_ += " | File listing truncated; see .syncflowignore.";
     if (canvas_) canvas_->invalidate_all();
+}
+
+
+void MainWindow::relinkProject(const std::string& oldCanonicalRoot,
+                               const std::string& newCanonicalRoot, bool bypassDirtyPrompt) {
+    if (oldCanonicalRoot.empty() || newCanonicalRoot.empty()) return;
+    if (llmBusy_ || hasPendingCommand_ || hasPendingWrite_) {
+        status_ = "Finish or cancel the active agent request and review queued proposals before relinking.";
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    if (!bypassDirtyPrompt && editor_.isDirty()) {
+        pendingRelinkPath_ = oldCanonicalRoot;
+        pendingProjectPath_ = newCanonicalRoot;
+        pendingOpenPath_.clear();
+        pendingClose_ = false;
+        status_ = "Unsaved editor changes. Save, discard, or cancel before relinking this project.";
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    FileService validation;
+    std::string error;
+    if (!validation.setWorkspaceRoot(newCanonicalRoot, &error)) {
+        status_ = "Cannot relink to this folder: " + error;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    const std::string canonicalNewRoot = validation.workspaceRoot().string();
+    if (!saveDraft()) return;
+    if (!store_.relinkProject(oldCanonicalRoot, canonicalNewRoot, &error)) {
+        status_ = "Project relink failed: " + error;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    pendingProjectPath_.clear();
+    pendingRelinkPath_.clear();
+    switchProject(canonicalNewRoot, true, true);
 }
 
 
