@@ -497,7 +497,7 @@ Limitations:
 - No manual X11 relink test was run.
 
 
-### 3.19 Project overview in recent-project dropdown — implemented, CI pending
+### 3.19 Project overview in recent-project dropdown — implemented, CI-validated
 
 Changes:
 - `src/ui/main_window.part03.inc`, `src/ui/main_window.part01.inc`
@@ -507,7 +507,7 @@ Changes:
 
 Limitations:
 - Overview is a compact status summary; it does not yet include storage usage, Git status, task/run counts, project configuration or a dedicated full-page overview.
-- GitHub Actions run ID `53175614301` is validating the expanded dropdown layout and hit regions.
+- GitHub Actions run ID `53175614301` passed Configure, Build and Test for the expanded dropdown layout and hit regions.
 - No manual X11 interaction was run.
 
 
