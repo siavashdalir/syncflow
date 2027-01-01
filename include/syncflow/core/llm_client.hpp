@@ -3,6 +3,7 @@
 #include <atomic>
 #include <deque>
 #include <mutex>
+#include <condition_variable>
 #include <string>
 #include <thread>
 #include <vector>
@@ -11,10 +12,12 @@
 namespace syncflow {
 class FileService;
 class SandboxRunner;
-enum class LlmEventType { Progress, Response, Error, WriteProposal };
+enum class LlmEventType { Progress, Response, Error, WriteProposal, CommandApproval };
 struct LlmEvent {
     LlmEventType type = LlmEventType::Progress;
-    std::string text, path, content, oldContent, reason;
+    std::string text, path, content, oldContent, reason, program;
+    int commandId = -1;
+    std::vector<std::string> arguments;
     std::vector<std::string> toolCalls, changedFiles;
 
     LlmEvent() = default;
@@ -32,6 +35,7 @@ public:
                      const std::string& modelAlias, const std::string& thinkLevel,
                      std::string* error = nullptr);
     void cancel();
+    bool resolveCommandApproval(int commandId, bool approved);
     int wakeFd() const { return wakePipe_[0]; }
     std::vector<LlmEvent> drainEvents();
 private:
@@ -42,6 +46,11 @@ private:
     SandboxRunner* sandbox_ = nullptr;
     std::thread thread_;
     std::atomic<bool> busy_{false}, cancel_{false};
+    std::atomic<int> nextCommandId_{1};
+    std::mutex approvalMutex_;
+    std::condition_variable approvalCv_;
+    int pendingCommandId_ = -1;
+    bool commandResolved_ = false, commandApproved_ = false;
     mutable std::mutex mutex_;
     std::deque<LlmEvent> events_;
     int wakePipe_[2]{-1,-1};
