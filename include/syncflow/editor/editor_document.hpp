@@ -13,6 +13,8 @@ public:
     void setText(std::string text, std::string language);
     bool isDirty() const { return currentStateId_ != savedStateId_; }
     void markSaved() { savedStateId_ = currentStateId_; }
+    void markDirty() { savedStateId_ = 0; }
+    std::uint64_t stateId() const { return currentStateId_; }
     const std::string& text() const { return text_; }
     const std::string& language() const { return language_; }
     const ScanResult& scanMap() const { return scan_; }
