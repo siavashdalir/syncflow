@@ -1,5 +1,6 @@
 #pragma once
 #include "syncflow/core/types.hpp"
+#include "syncflow/core/command_policy.hpp"
 #include <atomic>
 #include <deque>
 #include <mutex>
@@ -19,6 +20,7 @@ struct LlmEvent {
     std::string text, path, content, oldContent, reason, program;
     int commandId = -1;
     std::vector<std::string> arguments;
+    CommandClassification commandClassification;
     std::vector<std::string> toolCalls, changedFiles;
 
     LlmEvent() = default;
