@@ -51,7 +51,7 @@ private:
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
-    std::string pendingRunId_, pendingApprovalId_;
+    std::string pendingRunId_, pendingApprovalId_, activeApprovalId_;
     std::int64_t runEventSequence_ = 0;
     std::vector<std::string> pendingCommandArgs_;
     CommandClassification pendingCommandClassification_;
