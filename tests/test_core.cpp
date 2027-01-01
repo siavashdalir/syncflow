@@ -235,6 +235,16 @@ int main() {
     assert(std::find(allowedPrograms.begin(), allowedPrograms.end(), "sh") == allowedPrograms.end());
     auto updated = files.readFile("b.txt", &error);
     assert(updated && *updated == "updated");
+    assert(files.writeFileIfUnchanged("b.txt", "compare-and-swap", "updated", true, &error));
+    updated = files.readFile("b.txt", &error);
+    assert(updated && *updated == "compare-and-swap");
+    assert(!files.writeFileIfUnchanged("b.txt", "stale-overwrite", "updated", true, &error));
+    assert(error.find("Proposal is stale") != std::string::npos);
+    updated = files.readFile("b.txt", &error);
+    assert(updated && *updated == "compare-and-swap");
+    assert(files.writeFileIfUnchanged("new-proposal.txt", "created", "", false, &error));
+    assert(!files.writeFileIfUnchanged("new-proposal.txt", "overwritten", "", false, &error));
+    assert(error.find("Proposal is stale") != std::string::npos);
     std::error_code symlinkError;
     fs::create_symlink(outside, temp / "escape.txt", symlinkError);
     if (!symlinkError) assert(!files.readFile("escape.txt", &error));
