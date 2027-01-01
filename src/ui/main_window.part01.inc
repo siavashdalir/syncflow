@@ -79,7 +79,7 @@
 
     void click(int x, int y) {
         if (!owner_) return;
-        if(y>=height_-18&&owner_->hasPendingWrite_){if(x>width_-150&&x<width_-80)owner_->approveWrite(true);else if(x>width_-78)owner_->approveWrite(false);return;}
+        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_)){if(x>width_-150&&x<width_-80){if(owner_->hasPendingCommand_)owner_->approveCommand(true);else owner_->approveWrite(true);}else if(x>width_-78){if(owner_->hasPendingCommand_)owner_->approveCommand(false);else owner_->approveWrite(false);}return;}
         const int topBar = 38;
         const int statusHeight = 18;
         int chatHeight = (chatUndocked_ ? 262 : 58) + statusHeight;
