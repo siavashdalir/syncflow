@@ -8,6 +8,9 @@ namespace syncflow {
 class FileService {
 public:
     explicit FileService(std::filesystem::path workspaceRoot = {});
+    ~FileService();
+    FileService(const FileService&) = delete;
+    FileService& operator=(const FileService&) = delete;
     bool setWorkspaceRoot(const std::filesystem::path& path, std::string* error = nullptr);
     std::filesystem::path workspaceRoot() const;
     std::vector<std::string> listFiles(std::string* error = nullptr) const;
@@ -17,5 +20,6 @@ public:
                        std::filesystem::path* resolved = nullptr, std::string* error = nullptr) const;
 private:
     std::filesystem::path root_;
+    int rootFd_ = -1;
 };
 }
