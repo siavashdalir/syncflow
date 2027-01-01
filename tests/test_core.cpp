@@ -773,6 +773,8 @@ int main() {
     customDestinationSettings.thinkLevel = "high";
     assert(projectStore.saveProjectSettings(customDestinationSettings, &error));
     assert(!projectStore.relinkProject("/workspace/project-alpha-destination", "/workspace/project-custom-settings", &error));
+    assert(projectStore.ensureProject("/workspace/project-alpha-destination", &alphaAgain, &error));
+    assert(alphaAgain == alphaProject);
     WriteProposalRecord interruptedProposal;
     interruptedProposal.id = "proposal-interrupted";
     interruptedProposal.runId = "run-alpha";
