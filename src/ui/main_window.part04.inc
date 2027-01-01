@@ -634,6 +634,7 @@ void MainWindow::activatePendingWrite() {
         pendingContent_.clear();
         pendingOldContent_.clear();
         pendingReason_.clear();
+        pendingBaseExisted_ = true;
         pendingChatId_.clear();
         return;
     }
@@ -642,6 +643,7 @@ void MainWindow::activatePendingWrite() {
     pendingContent_ = proposal.proposedContent;
     pendingOldContent_ = proposal.baseContent;
     pendingReason_ = proposal.reason;
+    pendingBaseExisted_ = proposal.baseExisted;
     pendingChatId_ = proposal.chatId;
 }
 
