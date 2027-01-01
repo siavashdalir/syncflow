@@ -479,12 +479,12 @@ bool ChatStore::saveDraft(const std::string& id, const std::string& draft,
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "SQLite transaction failed: "); return false; }
-    Statement q(db_, "UPDATE chats SET draft=?,updated_at=? WHERE id=?");
+    Statement q(db_, "UPDATE chats SET draft=?,updated_at=? WHERE id=? AND project_id=?");
     if (!q.ok() || !q.text(1, draft) || sqlite3_bind_int64(q.p, 2, now()) != SQLITE_OK ||
-        !q.text(3, id) || sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(3, id) || !q.text(4, activeProjectId_) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Save draft failed: "); return false;
     }
-    if (sqlite3_changes(db_) != 1) { if (error) *error = "Chat does not exist."; return false; }
+    if (sqlite3_changes(db_) != 1) { if (error) *error = "Chat does not exist in the active project."; return false; }
     Statement del(db_, "DELETE FROM chat_files WHERE chat_id=?");
     if (!del.ok() || !del.text(1, id) || sqlite3_step(del.p) != SQLITE_DONE) {
         err(error, db_, "Delete draft attachments failed: "); return false;
@@ -506,6 +506,12 @@ bool ChatStore::appendMessage(const std::string& chatId, const ChatMessage& mess
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "SQLite transaction failed: "); return false; }
+    Statement owner(db_, "SELECT 1 FROM chats WHERE id=? AND project_id=?");
+    if (!owner.ok() || !owner.text(1, chatId) || !owner.text(2, activeProjectId_) ||
+        sqlite3_step(owner.p) != SQLITE_ROW) {
+        if (error) *error = "Chat does not exist in the active project.";
+        return false;
+    }
     Statement q(db_, "INSERT INTO messages(chat_id,role,text,created_at) VALUES(?,?,?,?)");
     if (!q.ok() || !q.text(1, chatId) || !q.text(2, message.role) || !q.text(3, message.text) ||
         sqlite3_bind_int64(q.p, 4, message.createdAt ? message.createdAt : now()) != SQLITE_OK ||
