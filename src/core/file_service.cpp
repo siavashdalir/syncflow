@@ -328,4 +328,160 @@ bool FileService::writeFile(const std::string& relativePath, const std::string& 
     ::close(parent);
     return true;
 }
+bool FileService::writeFileIfUnchanged(const std::string& relativePath, const std::string& contents,
+                                       const std::string& expectedBase, bool expectedExists,
+                                       std::string* error) const {
+    constexpr std::size_t maxCompareBytes = 16 * 1024 * 1024;
+    if (rootFd_ < 0) { setError(error, "Open a project folder first."); return false; }
+    if (contents.size() > maxCompareBytes || expectedBase.size() > maxCompareBytes) {
+        setError(error, "Proposal content exceeds the 16 MiB safety limit."); return false;
+    }
+    std::vector<std::string> parts;
+    if (!componentsFor(relativePath, parts)) {
+        setError(error, "Invalid project-relative file path."); return false;
+    }
+    int parent = openParent(rootFd_, parts, error);
+    if (parent < 0) return false;
+
+    struct stat baseStat{};
+    bool preserveMode = false;
+    if (expectedExists) {
+        if (::fstatat(parent, parts.back().c_str(), &baseStat, AT_SYMLINK_NOFOLLOW) != 0) {
+            const int e = errno; ::close(parent);
+            setError(error, "Proposal is stale: target file no longer exists or cannot be inspected (" +
+                            std::string(std::strerror(e)) + ").");
+            return false;
+        }
+        if (!S_ISREG(baseStat.st_mode)) {
+            ::close(parent); setError(error, "Proposal is stale: target is not a regular non-symlink file.");
+            return false;
+        }
+        int baseFd = ::openat(parent, parts.back().c_str(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
+        if (baseFd < 0) {
+            const int e = errno; ::close(parent);
+            setError(error, "Proposal is stale: target cannot be safely opened (" +
+                            std::string(std::strerror(e)) + ").");
+            return false;
+        }
+        struct stat openedStat{};
+        if (::fstat(baseFd, &openedStat) != 0 || !S_ISREG(openedStat.st_mode) ||
+            openedStat.st_dev != baseStat.st_dev || openedStat.st_ino != baseStat.st_ino ||
+            openedStat.st_size < 0 || static_cast<std::uint64_t>(openedStat.st_size) > maxCompareBytes) {
+            ::close(baseFd); ::close(parent);
+            setError(error, "Proposal is stale: target identity or size changed.");
+            return false;
+        }
+        std::string current;
+        current.reserve(static_cast<std::size_t>(openedStat.st_size));
+        char buffer[16384];
+        while (true) {
+            const ssize_t n = ::read(baseFd, buffer, sizeof(buffer));
+            if (n > 0) current.append(buffer, static_cast<std::size_t>(n));
+            else if (n == 0) break;
+            else if (errno != EINTR) {
+                const int e = errno; ::close(baseFd); ::close(parent);
+                setError(error, "Unable to verify proposal base content: " + std::string(std::strerror(e)));
+                return false;
+            }
+            if (current.size() > maxCompareBytes) {
+                ::close(baseFd); ::close(parent);
+                setError(error, "Proposal is stale: target grew beyond the 16 MiB comparison limit.");
+                return false;
+            }
+        }
+        struct stat afterRead{};
+        const bool stableRead = ::fstat(baseFd, &afterRead) == 0 &&
+            afterRead.st_dev == openedStat.st_dev && afterRead.st_ino == openedStat.st_ino &&
+            afterRead.st_size == openedStat.st_size &&
+            afterRead.st_mtim.tv_sec == openedStat.st_mtim.tv_sec &&
+            afterRead.st_mtim.tv_nsec == openedStat.st_mtim.tv_nsec &&
+            afterRead.st_ctim.tv_sec == openedStat.st_ctim.tv_sec &&
+            afterRead.st_ctim.tv_nsec == openedStat.st_ctim.tv_nsec;
+        ::close(baseFd);
+        if (!stableRead || current != expectedBase) {
+            ::close(parent); setError(error, "Proposal is stale: target content changed after proposal creation.");
+            return false;
+        }
+        baseStat = openedStat;
+        preserveMode = true;
+    } else {
+        if (::fstatat(parent, parts.back().c_str(), &baseStat, AT_SYMLINK_NOFOLLOW) == 0) {
+            ::close(parent); setError(error, "Proposal is stale: target file was created after proposal creation.");
+            return false;
+        }
+        if (errno != ENOENT) {
+            const int e = errno; ::close(parent);
+            setError(error, "Unable to inspect new proposal target: " + std::string(std::strerror(e)));
+            return false;
+        }
+    }
+
+    static std::atomic<unsigned long long> serial{0};
+    std::string tempName;
+    int fd = -1;
+    for (int attempt = 0; attempt < 32 && fd < 0; ++attempt) {
+        tempName = ".syncflow-proposal-" + std::to_string(::getpid()) + "-" +
+                   std::to_string(serial.fetch_add(1));
+        fd = ::openat(parent, tempName.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW, 0600);
+        if (fd < 0 && errno != EEXIST) break;
+    }
+    if (fd < 0) {
+        const int e = errno; ::close(parent);
+        setError(error, "Unable to create proposal temporary file: " + std::string(std::strerror(e)));
+        return false;
+    }
+    bool ok = true;
+    int savedErrno = 0;
+    if (preserveMode && ::fchmod(fd, baseStat.st_mode & 07777) != 0) { ok = false; savedErrno = errno; }
+    std::size_t offset = 0;
+    while (ok && offset < contents.size()) {
+        const ssize_t n = ::write(fd, contents.data() + offset, contents.size() - offset);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) { ok = false; savedErrno = errno; break; }
+        offset += static_cast<std::size_t>(n);
+    }
+    if (ok && ::fsync(fd) != 0) { ok = false; savedErrno = errno; }
+    if (::close(fd) != 0 && ok) { ok = false; savedErrno = errno; }
+    if (!ok) {
+        ::unlinkat(parent, tempName.c_str(), 0); ::close(parent);
+        setError(error, "Proposal write preparation failed: " + std::string(std::strerror(savedErrno)));
+        return false;
+    }
+
+    if (expectedExists) {
+        struct stat currentStat{};
+        if (::fstatat(parent, parts.back().c_str(), &currentStat, AT_SYMLINK_NOFOLLOW) != 0 ||
+            !S_ISREG(currentStat.st_mode) || currentStat.st_dev != baseStat.st_dev ||
+            currentStat.st_ino != baseStat.st_ino || currentStat.st_size != baseStat.st_size ||
+            currentStat.st_mtim.tv_sec != baseStat.st_mtim.tv_sec ||
+            currentStat.st_mtim.tv_nsec != baseStat.st_mtim.tv_nsec ||
+            currentStat.st_ctim.tv_sec != baseStat.st_ctim.tv_sec ||
+            currentStat.st_ctim.tv_nsec != baseStat.st_ctim.tv_nsec) {
+            ::unlinkat(parent, tempName.c_str(), 0); ::close(parent);
+            setError(error, "Proposal is stale: target changed during approval.");
+            return false;
+        }
+        if (::renameat(parent, tempName.c_str(), parent, parts.back().c_str()) != 0) {
+            const int e = errno; ::unlinkat(parent, tempName.c_str(), 0); ::close(parent);
+            setError(error, "Atomic proposal replacement failed: " + std::string(std::strerror(e)));
+            return false;
+        }
+    } else {
+        if (::linkat(parent, tempName.c_str(), parent, parts.back().c_str(), 0) != 0) {
+            const int e = errno; ::unlinkat(parent, tempName.c_str(), 0); ::close(parent);
+            if (e == EEXIST) setError(error, "Proposal is stale: target file was created during approval.");
+            else setError(error, "Atomic new-file proposal failed: " + std::string(std::strerror(e)));
+            return false;
+        }
+        ::unlinkat(parent, tempName.c_str(), 0);
+    }
+    if (::fsync(parent) != 0) {
+        const int e = errno; ::close(parent);
+        setError(error, "Proposal saved but parent directory sync failed: " + std::string(std::strerror(e)));
+        return false;
+    }
+    ::close(parent);
+    return true;
+}
+
 }
