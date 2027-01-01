@@ -62,21 +62,33 @@
     }
     void drawCommandApproval(fw::Cairo& c){
         const auto& t=theme::active_tokens();
-        const int w=std::min(width_-40,760), x=(width_-w)/2, y=48, h=std::min(220,height_-100);
+        const int w=std::min(width_-40,760), x=(width_-w)/2, y=48, h=std::min(270,std::max(170,height_-80));
         c.fill_stroke_rounded_rect(x,y,w,h,8,t.surface_elevated,t.accent,1.5);
         drawRaw(c,x+14,y+23,"COMMAND APPROVAL REQUIRED",12,t.accent,true);
-        drawRaw(c,x+14,y+47,"Executable: "+owner_->pendingCommandProgram_,10.5,t.text_primary,true);
-        int line=y+67;
-        drawRaw(c,x+14,line,"Arguments:",10,t.text_secondary,true);line+=17;
-        for(std::size_t i=0;i<owner_->pendingCommandArgs_.size()&&line<y+h-52;++i,line+=17){
-            c.text_ellipsized_raw(x+22,line-12,w-44,16,"["+std::to_string(i)+"] "+owner_->pendingCommandArgs_[i],9.5,t.text_primary);
+        const auto& risk=owner_->pendingCommandClassification_;
+        std::string riskLine="Risk: "+risk.riskLevel;
+        if(risk.destructive)riskLine+=" | destructive";
+        if(risk.networkCapable)riskLine+=" | network-capable";
+        if(risk.credentialSensitive)riskLine+=" | credential-sensitive";
+        if(risk.longRunning)riskLine+=" | long-running";
+        c.text_ellipsized_raw(x+14,y+40,w-28,16,riskLine,9.5,t.accent);
+        int line=y+60;
+        c.text_ellipsized_raw(x+14,line-12,w-28,16,"Executable: "+owner_->pendingCommandProgram_,10.0,t.text_primary);
+        line+=18;
+        if(!risk.reasons.empty()){
+            c.text_ellipsized_raw(x+14,line-12,w-28,16,"Why: "+risk.reasons.front(),9.0,t.text_secondary);
+            line+=16;
+        }
+        drawRaw(c,x+14,line,"Arguments:",9.5,t.text_secondary,true);line+=16;
+        for(std::size_t i=0;i<owner_->pendingCommandArgs_.size()&&line<y+h-76;++i,line+=15){
+            c.text_ellipsized_raw(x+22,line-12,w-44,14,"["+std::to_string(i)+"] "+owner_->pendingCommandArgs_[i],9.0,t.text_primary);
         }
         line+=2;
-        c.text_ellipsized_raw(x+14,line-12,w-28,16,"Working directory: "+owner_->files_.workspaceRoot().string(),9.5,t.text_secondary);
-        line+=17;
+        c.text_ellipsized_raw(x+14,line-12,w-28,14,"Working directory: "+owner_->files_.workspaceRoot().string(),8.8,t.text_secondary);
+        line+=15;
         const std::string backend=owner_->sandbox_.backendName();
-        c.text_ellipsized_raw(x+14,line-12,w-28,16,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",9.0,t.text_secondary);
-        drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.5,t.accent,true);
+        c.text_ellipsized_raw(x+14,line-12,w-28,14,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",8.5,t.text_secondary);
+        drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.0,t.accent,true);
     }
     void drawStatus(fw::Cairo& c,int y){const auto&t=theme::active_tokens();c.fill_rect(0,y,width_,18,t.surface_taskbar);drawRaw(c,8,y+13,owner_->status_,9.5,t.text_muted);if(owner_->hasPendingCommand_){drawButton(c,{width_-150,y-2,70,18},"Allow",true);drawButton(c,{width_-74,y-2,66,18},"Deny");}else if(owner_->hasPendingWrite_){drawButton(c,{width_-150,y-2,70,18},"Approve",true);drawButton(c,{width_-74,y-2,66,18},"Reject");}}
 
