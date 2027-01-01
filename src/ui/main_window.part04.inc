@@ -557,6 +557,29 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         projectWarning = " | Editor recovery lookup failed: " + recoveryError;
     }
     editorScrollLine_ = 0;
+    if (!recovery && recoveryError.empty()) {
+        std::string stateError;
+        auto savedState = store_.loadEditorState(&stateError);
+        if (!stateError.empty()) projectWarning += " | Editor position lookup failed: " + stateError;
+        else if (savedState && !savedState->activeFile.empty()) {
+            std::string fileError;
+            auto savedFile = files_.readFile(savedState->activeFile, &fileError);
+            if (savedFile) {
+                activeFile_ = savedState->activeFile;
+                editorBaseContent_ = *savedFile;
+                editor_.setText(*savedFile, languageFor(activeFile_));
+                editor_.setCaret(std::min<std::size_t>(
+                    static_cast<std::size_t>(std::max<std::int64_t>(0, savedState->caretOffset)),
+                    editor_.text().size()));
+                const int lastLine = std::max(0, editor_.scanMap().lineCount - 1);
+                editorScrollLine_ = std::clamp<int>(
+                    static_cast<int>(std::clamp<std::int64_t>(savedState->scrollLine, 0, lastLine)),
+                    0, lastLine);
+                editorRecoveryStateId_ = editor_.stateId();
+                projectWarning += " | Restored editor position for " + activeFile_;
+            } else projectWarning += " | Saved editor file could not be reopened: " + fileError;
+        }
+    }
     pendingProjectPath_.clear();
     pendingRelinkPath_.clear();
     pendingOpenPath_.clear();
