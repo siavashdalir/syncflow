@@ -45,6 +45,11 @@ public:
                                                              std::string* error = nullptr) const;
     bool saveAppState(const std::string& key, const std::string& value, std::string* error = nullptr);
     std::string loadAppState(const std::string& key, std::string* error = nullptr) const;
+    bool saveEditorRecovery(const std::string& filePath, const std::string& bufferContent,
+                            const std::string& baseContent, bool baseExisted = true,
+                            std::string* error = nullptr);
+    std::optional<EditorRecoveryRecord> loadEditorRecovery(std::string* error = nullptr) const;
+    bool clearEditorRecovery(std::string* error = nullptr);
     std::string databasePath() const { return path_; }
 private:
     sqlite3* db_ = nullptr;
