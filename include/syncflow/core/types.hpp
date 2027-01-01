@@ -84,6 +84,13 @@ struct CommandApprovalRecord {
     std::int64_t decidedAt = 0;
     std::int64_t completedAt = 0;
 };
+struct EditorRecoveryRecord {
+    std::string filePath;
+    std::string bufferContent;
+    std::string baseContent;
+    bool baseExisted = true;
+    std::int64_t updatedAt = 0;
+};
 struct FileSnapshot {
     std::string relativePath;
     std::string content;
