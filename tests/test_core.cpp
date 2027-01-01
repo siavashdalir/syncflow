@@ -448,6 +448,9 @@ int main() {
     assert(secretRead.credentialSensitive && secretRead.riskLevel == "high");
     const auto build = classifyCommand("cmake", {"--build", "."}, "bubblewrap");
     assert(build.longRunning && build.riskLevel == "medium");
+    const auto interpreter = classifyCommand("python3", {"build.py"}, "bubblewrap");
+    assert(interpreter.riskLevel == "high");
+    assert(!interpreter.networkCapable); // Bubblewrap still denies network access.
     const auto safeRead = classifyCommand("cat", {"README.md"}, "bubblewrap");
     assert(safeRead.riskLevel == "low");
 
