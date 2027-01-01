@@ -1,11 +1,13 @@
 #pragma once
 #include <string>
+#include <atomic>
 #include <vector>
 
 namespace syncflow {
 struct SandboxResult {
     int exitCode = -1;
     bool timedOut = false;
+    bool cancelled = false;
     std::string standardOutput;
     std::string standardError;
 };
@@ -20,6 +22,6 @@ public:
 private:
     SandboxResult runProcess(const std::vector<std::string>& argv,
                              const std::vector<std::string>& environment,
-                             int timeoutMs, std::size_t outputLimit) const;
+                             int timeoutMs, std::size_t outputLimit, const std::atomic<bool>* cancelFlag) const;
 };
 }
