@@ -23,6 +23,8 @@ public:
     bool setActiveProjectTrusted(bool trusted, std::string* error = nullptr);
     bool relinkProject(const std::string& oldCanonicalRoot, const std::string& newCanonicalRoot,
                        std::string* error = nullptr);
+    bool saveEditorState(const ProjectEditorState& state, std::string* error = nullptr);
+    std::optional<ProjectEditorState> loadEditorState(std::string* error = nullptr) const;
     std::vector<ChatGroup> loadGroups(std::string* error = nullptr) const;
     bool saveGroup(const ChatGroup& group, std::string* error = nullptr);
     bool saveChat(const Chat& chat, std::string* error = nullptr);
