@@ -1,4 +1,18 @@
     bool handleInputEvent(XEvent& e, Display* dpy, Window win) {
+        if (e.type == ButtonPress && directoryBrowserOpen_ &&
+            (e.xbutton.button == Button4 || e.xbutton.button == Button5)) {
+            const int h = std::min(560, height_ - 70);
+            const int listY = 38 + 76, footerY = 38 + h - 46;
+            if (e.xbutton.x >= 88 && e.xbutton.x < 88 + std::min(560, width_ - 36) &&
+                e.xbutton.y >= listY && e.xbutton.y < footerY) {
+                const int maxScroll = std::max(0, (int)browseDirectories_.size() -
+                    std::max(1, (footerY - listY - 6) / 28));
+                browseScroll_ = std::clamp(browseScroll_ + (e.xbutton.button == Button4 ? -3 : 3),
+                                           0, maxScroll);
+                if (owner_ && owner_->canvas_) owner_->canvas_->invalidate_all();
+                return true;
+            }
+        }
         if (e.type == ButtonPress) {
             const int x = e.xbutton.x, y = e.xbutton.y;
             const bool composerHit = chatInput_.rect().contains(x, y);
