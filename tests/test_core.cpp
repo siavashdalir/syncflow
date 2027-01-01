@@ -305,7 +305,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 9);
+    assert(sqlite3_column_int(schemaVersion, 0) == 10);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -608,6 +608,13 @@ int main() {
     auto loadedAlphaEditorState = projectStore.loadEditorState(&error);
     assert(loadedAlphaEditorState && loadedAlphaEditorState->activeFile == "src/main.cpp" &&
            loadedAlphaEditorState->caretOffset == 123 && loadedAlphaEditorState->scrollLine == 7);
+    ProjectSettings alphaSettings;
+    alphaSettings.modelAlias = "carbon";
+    alphaSettings.thinkLevel = "high";
+    assert(projectStore.saveProjectSettings(alphaSettings, &error));
+    auto loadedAlphaSettings = projectStore.loadProjectSettings(&error);
+    assert(loadedAlphaSettings && loadedAlphaSettings->modelAlias == "carbon" &&
+           loadedAlphaSettings->thinkLevel == "high");
     assert(projectStore.saveEditorRecovery("src/main.cpp", "int main(){return 1;}\\n",
                                            "int main(){return 0;}\\n", true, &error));
     auto alphaRecovery = projectStore.loadEditorRecovery(&error);
@@ -651,6 +658,11 @@ int main() {
     assert(betaProject != alphaProject);
     assert(!projectStore.activeProjectTrusted());
     assert(!projectStore.loadEditorState(&error));
+    assert(!projectStore.loadProjectSettings(&error));
+    ProjectSettings betaSettings;
+    betaSettings.modelAlias = "neon";
+    betaSettings.thinkLevel = "low";
+    assert(projectStore.saveProjectSettings(betaSettings, &error));
     ProjectEditorState betaEditorState;
     betaEditorState.activeFile = "notes.txt";
     betaEditorState.caretOffset = 4;
@@ -710,6 +722,9 @@ int main() {
     loadedAlphaEditorState = projectStore.loadEditorState(&error);
     assert(loadedAlphaEditorState && loadedAlphaEditorState->activeFile == "src/main.cpp" &&
            loadedAlphaEditorState->caretOffset == 123);
+    loadedAlphaSettings = projectStore.loadProjectSettings(&error);
+    assert(loadedAlphaSettings && loadedAlphaSettings->modelAlias == "carbon" &&
+           loadedAlphaSettings->thinkLevel == "high");
     recentProjects = projectStore.listProjects(&error);
     assert(recentProjects.size() == 2);
     assert(recentProjects.front().second == "/workspace/project-alpha");
@@ -746,6 +761,8 @@ int main() {
     assert(projectStore.loadGroups(&error).size() == 1);
     loadedAlphaEditorState = projectStore.loadEditorState(&error);
     assert(loadedAlphaEditorState && loadedAlphaEditorState->activeFile == "src/main.cpp");
+    loadedAlphaSettings = projectStore.loadProjectSettings(&error);
+    assert(loadedAlphaSettings && loadedAlphaSettings->modelAlias == "carbon");
     assert(!projectStore.relinkProject("/workspace/project-alpha-destination", "/workspace/project-beta", &error));
     WriteProposalRecord interruptedProposal;
     interruptedProposal.id = "proposal-interrupted";
@@ -786,7 +803,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 9);
+    assert(sqlite3_column_int(schemaVersion, 0) == 10);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -812,7 +829,7 @@ int main() {
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 9);
+    assert(sqlite3_column_int(schemaVersion, 0) == 10);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* riskColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -845,7 +862,7 @@ int main() {
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 9);
+    assert(sqlite3_column_int(schemaVersion, 0) == 10);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* executionColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -882,6 +899,13 @@ int main() {
     assert(sqlite3_step(editorStateTable) == SQLITE_ROW);
     assert(sqlite3_column_int(editorStateTable, 0) == 1);
     sqlite3_finalize(editorStateTable);
+    sqlite3_stmt* projectSettingsTable = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='project_settings'",
+        -1, &projectSettingsTable, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(projectSettingsTable) == SQLITE_ROW);
+    assert(sqlite3_column_int(projectSettingsTable, 0) == 1);
+    sqlite3_finalize(projectSettingsTable);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v3Path);
