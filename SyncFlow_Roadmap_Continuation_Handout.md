@@ -511,6 +511,28 @@ Limitations:
 - No manual X11 interaction was run.
 
 
+### 3.20 Project-scoped editor location persistence — implemented, CI-validated
+
+Changes:
+- `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Schema v9 adds `project_editor_state`, keyed by project ID, storing last active relative file, caret offset, scroll line and timestamp.
+  - Migrates the most recently updated legacy global `editor_state` location into the default project; when legacy chat data is adopted by the first project, the editor location follows it.
+  - Added save/load APIs and project-isolation coverage; relinking preserves editor location with the project identity.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part04.inc`
+  - Saves editor location on file open/save, project switch and clean close.
+  - Restores the last file/caret/scroll on startup and project switch when no crash-recovery snapshot takes precedence.
+  - Reopening uses FileService's bounded, no-symlink read path.
+- `tests/test_core.cpp`
+  - Tests legacy location migration, adoption into first project, cross-project isolation and relink preservation.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- One last-opened file/caret/scroll position per project; no multi-tab history, per-file cursor map, folds or live debounce for clean buffers.
+- Explicit binary/large-file text override is not yet persisted in the editor-location record; startup restoration uses the normal bounded read policy.
+- Dirty-buffer crash recovery remains a separate single-buffer snapshot.
+- GitHub Actions run ID `53176739399` passed Configure, Build and Test for schema v9, legacy editor-location migration and project isolation.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -683,6 +705,19 @@ Verified project persistence and recent-project switching commits:
 - `a637453efad867ff526842f8d7362d0a666650cc` — document project overview in README.
 - `98fe03deeead2a860c3bfeba0d3f15b5cb143aea` — document active project overview architecture.
 
+
+- `0562b872458ff4b19e32e8f44f9d9e0cd40e286b` — add project editor state record.
+- `3e50ad57f4dea43659f8fefc640ab3e948052988` — expose editor state persistence APIs.
+- `b3df8bb386dec08e9cde85d824d333b6059c16bc` — create project-scoped editor state and migrate legacy location.
+- `6ea88d35c04dc67f992375178cf038aec4e41e50` — declare MainWindow editor-state persistence.
+- `1be4edffbf25e970b00c26e1070c6a1e6e69781f` — persist editor path/caret/scroll on save and navigation.
+- `d594daba92ec7a58a51a85260ed2c3f7a414f47f` — persist editor state on switch and close.
+- `d67805ace685afdce7611ae67c54f9abd82b7b99` — persist editor state after discard-close.
+- `d56eacfa8848bdf97e597fcd7b4822228a825e66` — restore project editor location on workspace switch.
+- `4357ba44e6e7fb1d49d8002793f6897e2b107fae` — test v9 editor-state isolation and legacy migration.
+- `cbdf5d80bf3a4fd7319f2ecb6f7cf2b1272121c0` — handle legacy editor-state table detection errors.
+- `75c0f47a4a4d5d651df434b9647feae55b156d3e` — record schema v9 editor state CI success.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
@@ -739,7 +774,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project dropdown, graphical folder browser, trust/revocation, workspace relinking and compact project overview are implemented; finish project-scoped app/editor settings.
+1. Recent-project dropdown, graphical folder browser, trust/revocation, workspace relinking and compact project overview are implemented; finish project-scoped app settings, task/context and multi-file editor state.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
