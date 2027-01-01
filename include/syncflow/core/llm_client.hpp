@@ -4,6 +4,7 @@
 #include <deque>
 #include <mutex>
 #include <condition_variable>
+#include <functional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -35,7 +36,8 @@ public:
                      const std::string& modelAlias, const std::string& thinkLevel,
                      std::string* error = nullptr);
     void cancel();
-    bool resolveCommandApproval(int commandId, bool approved);
+    bool resolveCommandApproval(int commandId, bool approved,
+                                const std::function<bool()>& beforeRelease = {});
     int wakeFd() const { return wakePipe_[0]; }
     std::vector<LlmEvent> drainEvents();
 private:
