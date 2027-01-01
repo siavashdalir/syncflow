@@ -302,7 +302,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 7);
+    assert(sqlite3_column_int(schemaVersion, 0) == 8);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -557,6 +557,7 @@ int main() {
     fs::remove(projectDbPath);
     ChatStore projectStore;
     assert(projectStore.open(projectDbPath, &error));
+    assert(projectStore.activeProjectTrusted());
     ChatGroup legacyGroup;
     legacyGroup.id = "legacy-group";
     legacyGroup.name = "Legacy workspace";
@@ -570,6 +571,9 @@ int main() {
     std::string alphaProject, betaProject;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaProject, &error));
     assert(alphaProject != "default");
+    assert(!projectStore.activeProjectTrusted());
+    assert(projectStore.setActiveProjectTrusted(true, &error));
+    assert(projectStore.activeProjectTrusted());
     auto recentProjects = projectStore.listProjects(&error);
     assert(recentProjects.size() == 1);
     assert(recentProjects.front().second == "/workspace/project-alpha");
@@ -616,6 +620,7 @@ int main() {
 
     assert(projectStore.ensureProject("/workspace/project-beta", &betaProject, &error));
     assert(betaProject != alphaProject);
+    assert(!projectStore.activeProjectTrusted());
     recentProjects = projectStore.listProjects(&error);
     assert(recentProjects.size() == 2);
     assert(recentProjects.front().second == "/workspace/project-beta");
@@ -667,6 +672,7 @@ int main() {
     std::string alphaAgain;
     assert(projectStore.ensureProject("/workspace/project-alpha", &alphaAgain, &error));
     assert(alphaAgain == alphaProject);
+    assert(projectStore.activeProjectTrusted());
     recentProjects = projectStore.listProjects(&error);
     assert(recentProjects.size() == 2);
     assert(recentProjects.front().second == "/workspace/project-alpha");
@@ -721,7 +727,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 7);
+    assert(sqlite3_column_int(schemaVersion, 0) == 8);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -747,7 +753,7 @@ int main() {
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 7);
+    assert(sqlite3_column_int(schemaVersion, 0) == 8);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* riskColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -780,7 +786,7 @@ int main() {
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 7);
+    assert(sqlite3_column_int(schemaVersion, 0) == 8);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* executionColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
