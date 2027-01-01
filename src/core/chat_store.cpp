@@ -517,15 +517,43 @@ bool ChatStore::resolveCommandApproval(const std::string& approvalId, const std:
         if (error) *error = "Command approval decision must be allowed, denied or cancelled.";
         return false;
     }
-    Statement q(db_, "UPDATE command_approvals SET decision=?,decided_at=? "
+    Statement q(db_, "UPDATE command_approvals SET decision=?,decided_at=?,"
+                     "execution_status=CASE ? WHEN 'allowed' THEN 'running' "
+                     "WHEN 'denied' THEN 'denied' ELSE 'cancelled' END "
                      "WHERE id=? AND decision='pending'");
     if (!q.ok() || !q.text(1, decision) ||
         sqlite3_bind_int64(q.p, 2, decidedAt ? decidedAt : now()) != SQLITE_OK ||
-        !q.text(3, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(3, decision) || !q.text(4, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Resolve command approval failed: "); return false;
     }
     if (sqlite3_changes(db_) != 1) {
         if (error) *error = "Command approval does not exist or is no longer pending.";
+        return false;
+    }
+    return true;
+}
+bool ChatStore::completeCommandExecution(const std::string& approvalId, int exitCode, bool timedOut,
+                                               const std::string& standardOutput,
+                                               const std::string& standardError,
+                                               std::int64_t completedAt, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    const std::string executionStatus = timedOut ? "timed_out" : (exitCode == 0 ? "completed" : "failed");
+    constexpr std::size_t maxCapturedBytes = 64 * 1024;
+    const std::string boundedOutput = standardOutput.substr(0, maxCapturedBytes);
+    const std::string boundedError = standardError.substr(0, maxCapturedBytes);
+    Statement q(db_, "UPDATE command_approvals SET execution_status=?,exit_code=?,timed_out=?,"
+                     "stdout=?,stderr=?,completed_at=? "
+                     "WHERE id=? AND decision='allowed' AND execution_status='running'");
+    if (!q.ok() || !q.text(1, executionStatus) ||
+        sqlite3_bind_int(q.p, 2, exitCode) != SQLITE_OK ||
+        sqlite3_bind_int(q.p, 3, timedOut ? 1 : 0) != SQLITE_OK ||
+        !q.text(4, boundedOutput) || !q.text(5, boundedError) ||
+        sqlite3_bind_int64(q.p, 6, completedAt ? completedAt : now()) != SQLITE_OK ||
+        !q.text(7, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Persist command execution result failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Command approval is not an executing, allowed invocation.";
         return false;
     }
     return true;
@@ -536,7 +564,8 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
     if (!db_) { if (error) *error = "Database is not open."; return approvals; }
     Statement q(db_, "SELECT id,run_id,command_id,program,arguments_json,working_directory,"
                      "sandbox_profile,decision,requested_at,decided_at,risk_level,risk_reasons,"
-                     "destructive,network_capable,credential_sensitive,long_running "
+                     "destructive,network_capable,credential_sensitive,long_running,execution_status,"
+                     "exit_code,timed_out,stdout,stderr,completed_at "
                      "FROM command_approvals WHERE run_id=? ORDER BY requested_at,id");
     if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load command approvals failed: "); return approvals; }
     int rc;
@@ -558,6 +587,12 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
         approval.networkCapable = sqlite3_column_int(q.p, 13) != 0;
         approval.credentialSensitive = sqlite3_column_int(q.p, 14) != 0;
         approval.longRunning = sqlite3_column_int(q.p, 15) != 0;
+        approval.executionStatus = col(q.p, 16);
+        approval.exitCode = sqlite3_column_type(q.p, 17) == SQLITE_NULL ? -1 : sqlite3_column_int(q.p, 17);
+        approval.timedOut = sqlite3_column_int(q.p, 18) != 0;
+        approval.standardOutput = col(q.p, 19);
+        approval.standardError = col(q.p, 20);
+        approval.completedAt = sqlite3_column_type(q.p, 21) == SQLITE_NULL ? 0 : sqlite3_column_int64(q.p, 21);
         approvals.push_back(std::move(approval));
     }
     if (rc != SQLITE_DONE) err(error, db_, "Load command approvals failed: ");
