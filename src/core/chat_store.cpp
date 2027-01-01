@@ -357,13 +357,21 @@ bool ChatStore::updateRun(const std::string& runId, const std::string& status,
         if (error) *error = "Invalid agent run status.";
         return false;
     }
-    Statement q(db_, "UPDATE agent_runs SET status=?,finished_at=?,error=? WHERE id=?");
+    const bool terminal = status == "completed" || status == "failed" || status == "cancelled";
+    const std::int64_t completionTime = terminal ? (finishedAt ? finishedAt : now()) : 0;
+    Statement q(db_, "UPDATE agent_runs SET status=?,finished_at=?,error=? WHERE id=? AND "
+                     "(status=? OR (status='queued' AND ? IN ('running','failed','cancelled')) OR "
+                     "(status='running' AND ? IN ('completed','failed','cancelled')))");
     if (!q.ok() || !q.text(1, status) ||
-        (finishedAt ? sqlite3_bind_int64(q.p, 2, finishedAt) : sqlite3_bind_null(q.p, 2)) != SQLITE_OK ||
-        !q.text(3, errorText) || !q.text(4, runId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        (completionTime ? sqlite3_bind_int64(q.p, 2, completionTime) : sqlite3_bind_null(q.p, 2)) != SQLITE_OK ||
+        !q.text(3, errorText) || !q.text(4, runId) || !q.text(5, status) ||
+        !q.text(6, status) || !q.text(7, status) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Update agent run failed: "); return false;
     }
-    if (sqlite3_changes(db_) != 1) { if (error) *error = "Agent run does not exist."; return false; }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Agent run does not exist or its lifecycle transition is invalid.";
+        return false;
+    }
     return true;
 }
 std::optional<AgentRunRecord> ChatStore::loadRun(const std::string& runId,
@@ -394,6 +402,17 @@ bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) 
         if (error) *error = "Run event requires a run ID, event type and non-negative sequence.";
         return false;
     }
+    Transaction transaction(db_);
+    if (!transaction.active) { err(error, db_, "Append run event transaction failed: "); return false; }
+    Statement last(db_, "SELECT COALESCE(MAX(sequence),-1) FROM run_events WHERE run_id=?");
+    if (!last.ok() || !last.text(1, event.runId) || sqlite3_step(last.p) != SQLITE_ROW) {
+        err(error, db_, "Read run event sequence failed: "); return false;
+    }
+    const std::int64_t expectedSequence = sqlite3_column_int64(last.p, 0) + 1;
+    if (event.sequence != expectedSequence) {
+        if (error) *error = "Run event sequence must append at the next expected position.";
+        return false;
+    }
     Statement q(db_, "INSERT INTO run_events(run_id,sequence,event_type,payload,created_at) VALUES(?,?,?,?,?)");
     if (!q.ok() || !q.text(1, event.runId) ||
         sqlite3_bind_int64(q.p, 2, event.sequence) != SQLITE_OK ||
@@ -402,6 +421,7 @@ bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) 
         sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Append run event failed: "); return false;
     }
+    if (!transaction.commit()) { err(error, db_, "Append run event commit failed: "); return false; }
     return true;
 }
 std::vector<RunEventRecord> ChatStore::loadRunEvents(const std::string& runId,
