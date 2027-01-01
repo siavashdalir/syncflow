@@ -90,9 +90,45 @@
         c.text_ellipsized_raw(x+14,line-12,w-28,14,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",8.5,t.text_secondary);
         drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.0,t.accent,true);
     }
+    void drawProjectMenu(fw::Cairo& c) {
+        if (!projectMenuOpen_) return;
+        const auto& t = theme::active_tokens();
+        const int x = 88, y = 38, w = 380, titleH = 27, rowH = 43;
+        const int maxRows = std::max(1, (height_ - 110) / rowH);
+        const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
+        const int h = titleH + rows * rowH + 8;
+        c.fill_stroke_rounded_rect(x, y, w, h, 7, t.surface_elevated, t.border, 1.2);
+        drawRaw(c, x + 12, y + 18, "Recent projects", 11, t.text_primary, true);
+        for (int i = 0; i < rows; ++i) {
+            const auto& project = projectMenuItems_[(std::size_t)i];
+            const int ry = y + titleH + i * rowH;
+            if (project.second == owner_->files_.workspaceRoot().string())
+                c.fill_rect(x + 5, ry, w - 10, rowH, t.surface_selected);
+            const std::string name = fs::path(project.second).filename().string();
+            c.text_ellipsized_raw(x + 12, ry + 3, w - 24, 16, name.empty() ? project.first : name,
+                                  10.5, t.text_primary, true);
+            c.text_ellipsized_raw(x + 12, ry + 20, w - 24, 16, project.second,
+                                  8.5, t.text_secondary);
+        }
+        if (projectMenuItems_.empty())
+            drawRaw(c, x + 12, y + titleH + 18, "No registered projects", 9.5, t.text_muted);
+        else if ((int)projectMenuItems_.size() > rows)
+            drawRaw(c, x + 12, y + h - 7, "Showing most recently used projects", 8.0, t.text_muted);
+    }
+
     void drawStatus(fw::Cairo& c,int y){const auto&t=theme::active_tokens();c.fill_rect(0,y,width_,18,t.surface_taskbar);drawRaw(c,8,y+13,owner_->status_,9.5,t.text_muted);if(owner_->pendingClose_||!owner_->pendingOpenPath_.empty()||!owner_->pendingProjectPath_.empty()){drawButton(c,{width_-220,y-2,60,18},"Save",true);drawButton(c,{width_-150,y-2,70,18},"Discard");drawButton(c,{width_-74,y-2,66,18},"Cancel");}else{if(owner_->llmBusy_)drawButton(c,{width_-238,y-2,76,18},"Cancel");if(owner_->hasPendingCommand_){drawButton(c,{width_-150,y-2,70,18},"Allow",true);drawButton(c,{width_-74,y-2,66,18},"Deny");}else if(owner_->hasPendingWrite_){drawButton(c,{width_-150,y-2,70,18},"Approve",true);drawButton(c,{width_-74,y-2,66,18},"Reject");}else if(!owner_->pendingTextOverridePath_.empty()){drawButton(c,{width_-150,y-2,142,18},"Open as text",true);}}}
 
-    void clickGlobalBar(int x,int y){if(x>width_-420&&x<width_-305){static const std::array<const char*,4> a{"hydrogen","carbon","neon","argon"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->modelAlias_==p;});owner_->modelAlias_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-305&&x<width_-195){static const std::array<const char*,4>a{"low","medium","high","ultra"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->thinkLevel_==p;});owner_->thinkLevel_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-190&&x<width_-100){owner_->status_=owner_->sandbox_.isAvailable()?"Sandbox ready: "+owner_->sandbox_.backendName():"Sandbox unavailable: install bubblewrap or configure Incus";}else if(x>=90&&x<width_-430){owner_->cycleRecentProject();}else{moduleManager_=!moduleManager_;}owner_->canvas_->invalidate_all();}
+    void clickGlobalBar(int x,int y){if(x>width_-420&&x<width_-305){static const std::array<const char*,4> a{"hydrogen","carbon","neon","argon"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->modelAlias_==p;});owner_->modelAlias_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-305&&x<width_-195){static const std::array<const char*,4>a{"low","medium","high","ultra"};auto i=std::find_if(a.begin(),a.end(),[&](const char*p){return owner_->thinkLevel_==p;});owner_->thinkLevel_=a[(i==a.end()?0:(std::distance(a.begin(),i)+1)%4)];}else if(x>width_-190&&x<width_-100){owner_->status_=owner_->sandbox_.isAvailable()?"Sandbox ready: "+owner_->sandbox_.backendName():"Sandbox unavailable: install bubblewrap or configure Incus";}else if(x>=90&&x<width_-430){
+        projectMenuOpen_ = !projectMenuOpen_;
+        if (projectMenuOpen_) {
+            std::string error;
+            projectMenuItems_ = owner_->store_.listProjects(&error);
+            if (!error.empty()) {
+                projectMenuOpen_ = false;
+                owner_->status_ = "Cannot list recent projects: " + error;
+            }
+        }
+    }else{moduleManager_=!moduleManager_;}owner_->canvas_->invalidate_all();}
 
     void clickRightPane(int x,int y){auto* pane=y<topPane_.outer.y+topPane_.outer.h?&topPane_:(y<middlePane_.outer.y+middlePane_.outer.h?&middlePane_:&bottomPane_);if(y<pane->outer.y+26&&x>pane->outer.x+pane->outer.w-75){cycleModule(pane);owner_->canvas_->invalidate_all();return;}if(pane==&topPane_){const int yy=y-pane->body.y;if(yy<60){searchInput_.set_focused(true);return;}auto files=filteredFiles();int row=(yy-67)/22+fileScroll_;if(row>=0&&row<(int)files.size()){std::string p=files[(size_t)row];if(x>pane->body.x+pane->body.w-72)owner_->openFile(p);else toggleAttached(p);}}
         else if(pane==&middlePane_){int yy=y-pane->body.y;int row=std::max(0,(yy-20)/23);int idx=0;for(auto&g:owner_->groups_){if(idx++==row){g.expanded=!g.expanded;std::string e;owner_->store_.saveGroup(g,&e);owner_->canvas_->invalidate_all();return;}if(g.expanded){for(auto&ch:g.chats){if(idx++==row){owner_->selectChat(g.id,ch.id);return;}}}}if(y>pane->body.y+pane->body.h-34&&x<pane->body.x+80)owner_->createGroup();else if(y>pane->body.y+pane->body.h-34)owner_->createChat(owner_->activeGroupId_);}
@@ -138,3 +174,5 @@
     std::string moduleTop_="fileSelector",moduleMiddle_="chatHistory",moduleBottom_="codeMapper";
     int fileScroll_=0,historyScroll_=0;
     int floatX_=-1,floatY_=-1,dragOffsetX_=0,dragOffsetY_=0;
+    bool projectMenuOpen_ = false;
+    std::vector<std::pair<std::string,std::string>> projectMenuItems_;
