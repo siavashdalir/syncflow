@@ -146,10 +146,6 @@ int MainWindow::run() {
                 editorRecoveryPending_=false;
                 status_="Existing recovery snapshot for "+editorRecoveryPath_+" retained; resolve it before another file can be crash-protected.";
             }
-            if(false){
-                status_="Editor recovery snapshot failed: "+recoveryError;
-                editorRecoveryDeadlineMs_=nowMs+2000;
-            }
         }
         handleLlmEvents();if(XPending(display_))continue;
         pollfd fds[2]={{xfd,POLLIN,0},{llm_.wakeFd(),POLLIN,0}};int n=llm_.wakeFd()>=0?2:1;int timeout=ui::ctx().sched.timeout_ms(anim::now_ms());
