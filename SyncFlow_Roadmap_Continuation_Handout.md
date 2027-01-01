@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `701e164822bba665c3a2137b48b0f120bb2f93ff`
+**Latest repository head inspected:** `6718d9863515b2e5a15117ddfa6864483ecc2ec2`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `701e164822bba665c3a2137b48b0f120bb2f93ff`.
+- Latest commit at handoff: `6718d9863515b2e5a15117ddfa6864483ecc2ec2`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -83,6 +83,7 @@ Changes:
   - Parent directory replacement cannot redirect the final read/write outside the opened project directory.
 - `tests/test_core.cpp`
   - Added coverage for parent-directory symlink escape attempts on both read and write.
+  - Added a concurrent path-swap stress test that alternates a real parent directory with a symlink to an outside directory while reads/writes execute; outside content must remain unchanged.
 - `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `README.md`
   - Updated file-service security design and validation status.
 
@@ -219,17 +220,20 @@ All commits are on `main`:
 | `f6f81b886704bd07a2e08a08483d1dcc2fa6121b` | Document sandbox environment and descriptor isolation |
 | `6af69441e55033083689f8b6e9f605834e55e01f` | Harden descriptor cleanup fallback for unlimited file descriptor limits |
 | `701e164822bba665c3a2137b48b0f120bb2f93ff` | Record verified CI baseline and pending sandbox hardening validation |
+| `4a38efc1c3ba4ae5420450b499ab08a2fc0cd58e` | Clarify FileService directory-rename race and security section numbering |
+| `52bf64a43aef2fba6b77cbc5edfb520d7e7f8aa9` | Record remaining FileService directory-rename race limitation |
+| `6718d9863515b2e5a15117ddfa6864483ecc2ec2` | Stress FileService against concurrent parent symlink substitution |
 
 ## 5. Validation state
 
-**Current batch: partial CI verification; latest sandbox changes pending.**
+**Current batch: partial CI verification; latest sandbox and race-stress changes pending.**
 
 - Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #75 / ID `53166161072` passed Configure, Build and Test for commit `6e2a098e1765f841c20d0fa0c19345d573b65074`.
-- The sandbox process-launch/environment changes after that commit are not included in run #75. Workflow lookup for latest code head `6af69441e55033083689f8b6e9f605834e55e01f` returned no run.
-- No local build/test was run. The new sandbox environment regression test is present but unexecuted.
+- Sandbox process-launch/environment changes and the concurrent FileService symlink-substitution test were committed after that successful CI head. Workflow lookup for latest code head `6718d9863515b2e5a15117ddfa6864483ecc2ec2` returned no run.
+- No local build/test was run. The sandbox environment regression test and FileService race-stress test are present but unexecuted.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility and parent-symlink stress resistance.
+The consolidated validation should run the complete configured CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize the sandbox hardening build/test, a complete historical-v1 database fixture, migration rollback/recovery, LLM/UI approval lifecycle tests, command output/result audit events, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
