@@ -255,7 +255,16 @@ void MainWindow::sendPrompt() {
 
     auto history = chat->messages;
     if (!history.empty()) history.pop_back();
-    if (!llm_.sendMessage(prompt, history, attachedFiles_, modelAlias_, thinkLevel_, &persistenceError)) {
+    std::string trustError;
+    const bool allowProjectTools = store_.activeProjectTrusted(&trustError);
+    if (!trustError.empty()) {
+        store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), trustError, nullptr);
+        recordRunEvent("run_failed", trustError);
+        status_ = "Cannot read project trust state: " + trustError;
+        canvas_->invalidate_all();
+        return;
+    }
+    if (!llm_.sendMessage(prompt, history, attachedFiles_, modelAlias_, thinkLevel_, allowProjectTools, &persistenceError)) {
         store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), persistenceError, nullptr);
         recordRunEvent("run_failed", persistenceError);
         status_ = persistenceError;
@@ -263,7 +272,7 @@ void MainWindow::sendPrompt() {
         return;
     }
     llmBusy_ = true;
-    status_ = "Waiting for model response…";
+    status_ = allowProjectTools ? "Waiting for model response…" : "Waiting for model response… | Project untrusted; agent tools are disabled.";
     canvas_->invalidate_all();
 }
 
