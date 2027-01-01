@@ -644,7 +644,7 @@ std::vector<RunEventRecord> ChatStore::loadRunEvents(const std::string& runId,
                                                       std::string* error) const {
     std::vector<RunEventRecord> events;
     if (!db_) { if (error) *error = "Database is not open."; return events; }
-    Statement q(db_, "SELECT id,run_id,sequence,event_type,payload,created_at "
+    Statement q(db_, "SELECT e.id,e.run_id,e.sequence,e.event_type,e.payload,e.created_at "
                      "FROM run_events e JOIN agent_runs r ON r.id=e.run_id WHERE e.run_id=? AND r.project_id=? ORDER BY e.sequence");
     if (!q.ok() || !q.text(1, runId) || !q.text(2, activeProjectId_)) { err(error, db_, "Load run events failed: "); return events; }
     int rc;
@@ -667,6 +667,14 @@ bool ChatStore::createCommandApproval(const CommandApprovalRecord& approval, std
         approval.program.empty() || approval.decision != "pending") {
         if (error) *error = "A new command approval requires IDs, a program and pending decision.";
         return false;
+    }
+    {
+        Statement owner(db_, "SELECT 1 FROM agent_runs WHERE id=? AND project_id=?");
+        if (!owner.ok() || !owner.text(1, approval.runId) || !owner.text(2, activeProjectId_) ||
+            sqlite3_step(owner.p) != SQLITE_ROW) {
+            if (error) *error = "Command approval run does not belong to the active project.";
+            return false;
+        }
     }
     Statement q(db_, "INSERT INTO command_approvals(id,run_id,command_id,program,arguments_json,"
                      "working_directory,sandbox_profile,decision,requested_at,decided_at,risk_level,"
@@ -698,10 +706,12 @@ bool ChatStore::resolveCommandApproval(const std::string& approvalId, const std:
     Statement q(db_, "UPDATE command_approvals SET decision=?,decided_at=?,"
                      "execution_status=CASE ? WHEN 'allowed' THEN 'running' "
                      "WHEN 'denied' THEN 'denied' ELSE 'cancelled' END "
-                     "WHERE id=? AND decision='pending'");
+                     "WHERE id=? AND decision='pending' AND EXISTS "
+                     "(SELECT 1 FROM agent_runs r WHERE r.id=command_approvals.run_id AND r.project_id=?)");
     if (!q.ok() || !q.text(1, decision) ||
         sqlite3_bind_int64(q.p, 2, decidedAt ? decidedAt : now()) != SQLITE_OK ||
-        !q.text(3, decision) || !q.text(4, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(3, decision) || !q.text(4, approvalId) || !q.text(5, activeProjectId_) ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Resolve command approval failed: "); return false;
     }
     if (sqlite3_changes(db_) != 1) {
@@ -721,13 +731,14 @@ bool ChatStore::completeCommandExecution(const std::string& approvalId, int exit
     const std::string boundedError = standardError.substr(0, maxCapturedBytes);
     Statement q(db_, "UPDATE command_approvals SET execution_status=?,exit_code=?,timed_out=?,"
                      "stdout=?,stderr=?,completed_at=? "
-                     "WHERE id=? AND decision='allowed' AND execution_status='running'");
+                     "WHERE id=? AND decision='allowed' AND execution_status='running' AND EXISTS "
+                     "(SELECT 1 FROM agent_runs r WHERE r.id=command_approvals.run_id AND r.project_id=?)");
     if (!q.ok() || !q.text(1, executionStatus) ||
         sqlite3_bind_int(q.p, 2, exitCode) != SQLITE_OK ||
         sqlite3_bind_int(q.p, 3, timedOut ? 1 : 0) != SQLITE_OK ||
         !q.text(4, boundedOutput) || !q.text(5, boundedError) ||
         sqlite3_bind_int64(q.p, 6, completedAt ? completedAt : now()) != SQLITE_OK ||
-        !q.text(7, approvalId) || sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(7, approvalId) || !q.text(8, activeProjectId_) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Persist command execution result failed: "); return false;
     }
     if (sqlite3_changes(db_) != 1) {
@@ -841,8 +852,10 @@ std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::st
                      "sandbox_profile,decision,requested_at,decided_at,risk_level,risk_reasons,"
                      "destructive,network_capable,credential_sensitive,long_running,execution_status,"
                      "exit_code,timed_out,stdout,stderr,completed_at "
-                     "FROM command_approvals WHERE run_id=? ORDER BY requested_at,id");
-    if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load command approvals failed: "); return approvals; }
+                     "FROM command_approvals WHERE run_id=? AND EXISTS "
+                     "(SELECT 1 FROM agent_runs r WHERE r.id=command_approvals.run_id AND r.project_id=?) "
+                     "ORDER BY requested_at,id");
+    if (!q.ok() || !q.text(1, runId) || !q.text(2, activeProjectId_)) { err(error, db_, "Load command approvals failed: "); return approvals; }
     int rc;
     while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) {
         CommandApprovalRecord approval;
