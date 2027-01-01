@@ -154,8 +154,8 @@ int main() {
     fs::create_directories(listingRoot / "node_modules");
     fs::create_directories(listingRoot / "private");
     fs::create_directories(listingRoot / "sub");
-    { std::ofstream f(listingRoot / ".gitignore"); f << "ignored.txt\\nbuild/\\n!build/keep.cpp\\n"; }
-    { std::ofstream f(listingRoot / ".syncflowignore"); f << "private/\\n*.tmp\\n"; }
+    { std::ofstream f(listingRoot / ".gitignore"); f << "ignored.txt\nbuild/\n!build/keep.cpp\n"; }
+    { std::ofstream f(listingRoot / ".syncflowignore"); f << "private/\n*.tmp\n"; }
     { std::ofstream f(listingRoot / "keep.txt"); f << "keep"; }
     { std::ofstream f(listingRoot / "ignored.txt"); f << "ignored"; }
     { std::ofstream f(listingRoot / "build" / "keep.cpp"); f << "keep"; }
