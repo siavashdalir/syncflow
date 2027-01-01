@@ -58,18 +58,21 @@ void appendIgnoreRules(const std::string& contents, std::vector<IgnoreRule>& rul
 bool ignoreRuleMatches(const IgnoreRule& rule, const std::string& relativePath, bool isDirectory) {
     const bool hasSlash = rule.pattern.find('/') != std::string::npos;
     fs::path relative(relativePath);
-    std::string prefix;
     std::vector<std::string> parts;
     for (const auto& part : relative) parts.push_back(part.string());
-    for (std::size_t i = 0; i < parts.size(); ++i) {
-        if (!prefix.empty()) prefix += '/';
-        prefix += parts[i];
-        const bool componentIsDirectory = i + 1 < parts.size() || isDirectory;
-        if (rule.directoryOnly && !componentIsDirectory) continue;
-        if (rule.anchored || hasSlash) {
-            if (::fnmatch(rule.pattern.c_str(), prefix.c_str(), FNM_PATHNAME) == 0) return true;
-        } else if (::fnmatch(rule.pattern.c_str(), parts[i].c_str(), 0) == 0) {
-            return true;
+    for (std::size_t start = 0; start < parts.size(); ++start) {
+        if (rule.anchored && start != 0) break;
+        std::string candidate;
+        for (std::size_t end = start; end < parts.size(); ++end) {
+            if (!candidate.empty()) candidate += '/';
+            candidate += parts[end];
+            const bool componentIsDirectory = end + 1 < parts.size() || isDirectory;
+            if (rule.directoryOnly && !componentIsDirectory) continue;
+            if (hasSlash || rule.anchored) {
+                if (::fnmatch(rule.pattern.c_str(), candidate.c_str(), FNM_PATHNAME) == 0) return true;
+            } else if (::fnmatch(rule.pattern.c_str(), parts[end].c_str(), 0) == 0) {
+                return true;
+            }
         }
     }
     return false;
@@ -86,7 +89,7 @@ bool mayBeReincludedBelow(const std::vector<IgnoreRule>& rules, const std::strin
     for (const auto& rule : rules) {
         if (!rule.negated) continue;
         const auto slash = rule.pattern.find('/');
-        if (slash == std::string::npos) return true;
+        if (slash == std::string::npos || !rule.anchored) return true;
         const std::string firstComponent = rule.pattern.substr(0, slash);
         if (firstComponent == "**" ||
             ::fnmatch(firstComponent.c_str(), basename.c_str(), 0) == 0 ||
