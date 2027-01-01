@@ -431,7 +431,7 @@ Limitations:
 - No local build or manual X11 multi-proposal test was run.
 
 
-### 3.16 Graphical project directory browser — implemented, CI pending
+### 3.16 Graphical project directory browser — implemented, CI-validated
 
 Changes:
 - `src/ui/main_window.part00.inc`, `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`
@@ -442,7 +442,7 @@ Changes:
 - Updated README, architecture and security documentation.
 
 Limitations:
-- The first CI build failed because the browser referenced nonexistent `theme::Tokens::surface_panel`; this was corrected to `surface_base`, and an unused hit-test local was removed. A new CI run is in progress; manual X11 interaction remains unverified.
+- The first CI build failed because the browser referenced nonexistent `theme::Tokens::surface_panel`; this was corrected to `surface_base`, and an unused hit-test local was removed. GitHub Actions run `53173607398` then passed Configure, Build and Test for the corrected browser head. Manual X11 interaction remains unverified.
 - Directory enumeration is capped at 2,048 entries; no paging/search or bookmarks are provided.
 - Project trust state, workspace relinking and project overview remain outstanding.
 
@@ -573,6 +573,8 @@ Verified project persistence and recent-project switching commits:
 - `bb68ef04993960f85ccb84514111b0c05fd78216` — document symlink-safe directory browsing.
 - `6c9a005d97e9d10887cfe1334156fa9ce5744632` — use supported surface token in directory browser.
 - `25b798313fd7ffb9be8e52cd9eb3e8d3133b39aa` — remove unused browser hit-test variable.
+- `905a2ec36a966a120023ed8420a700538a9d4e66` — report directory browser truncation at 2,048 entries.
+- `5b3d6c9f4264f6148bf891f4e2fcd2865b753b2f` — record directory browser CI success in README.
 
 
 
@@ -583,7 +585,7 @@ Verified project persistence and recent-project switching commits:
 
 ## 5. Validation state
 
-**Project persistence, recent-project UI, editor recovery, durable write proposals and compare-before-write are CI-validated. The graphical directory browser is awaiting CI.**
+**Project persistence, recent-project UI, editor recovery, durable write proposals and compare-before-write are CI-validated. The graphical directory browser passed CI in run `53173607398`; the later 2,048-entry truncation notice is a small follow-up.**
 
 - GitHub Actions run ID `53170111663` passed Configure, Build and Test for `a173372c585d175daee7077cef6f5d5043bee655`. This validates schema v5 project registration, legacy-data adoption, cross-project isolation, startup recovery, bounded file discovery/reads, editor dirty-state tracking and the preceding security work.
 - GitHub Actions run ID `53170548155` failed Test (Build passed) for `7712c5ab9f2e17de2170a016829fc0cc4119e776`. The recency-order test exposed one-second timestamp ties in `ensureProject()`.
