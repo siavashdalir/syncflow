@@ -62,6 +62,12 @@ struct CommandApprovalRecord {
     std::string workingDirectory;
     std::string sandboxProfile;
     std::string decision = "pending";
+    std::string riskLevel = "medium";
+    std::string riskReasons;
+    bool destructive = false;
+    bool networkCapable = false;
+    bool credentialSensitive = false;
+    bool longRunning = false;
     std::int64_t requestedAt = 0;
     std::int64_t decidedAt = 0;
 };
