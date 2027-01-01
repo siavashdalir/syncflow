@@ -16,3 +16,9 @@ This is a local developer tool, not a hardened multi-tenant execution service. T
 Local Git operations can use the mounted repository, including `.git`. Host SSH private keys and the host SSH agent socket are not mounted into bubblewrap. Remote pushes should be performed by the user or by a future narrowly scoped host-side Git broker; never mount an unrestricted host credential socket into the LLM sandbox.
 
 In Incus mode, the configured instance must have the project mounted at `/workspace`. SyncFlow does not yet create instances, apply profiles, enforce image policy or provide instance lifecycle controls. Validate the instance's own security profile before use.
+
+
+## Current hardening notes
+
+- Atomic project-file replacement preserves the existing regular file's permission bits. New files retain the private `0600` mode created by `mkstemp`. Ownership, ACLs and extended attributes are not currently preserved.
+- Shell executables are excluded from the default command allowlist. This reduces the direct shell-interpreter path, but it is **not** a command-approval broker: other allowlisted tools can still perform consequential operations, and command execution still lacks per-invocation human approval.
