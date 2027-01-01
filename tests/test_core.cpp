@@ -1,3 +1,7 @@
+#ifdef NDEBUG
+#undef NDEBUG
+#endif
+
 #include "syncflow/core/chat_store.hpp"
 #include "syncflow/core/command_policy.hpp"
 #include "syncflow/core/file_service.hpp"
