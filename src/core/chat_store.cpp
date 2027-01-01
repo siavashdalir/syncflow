@@ -169,7 +169,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 9;
+    constexpr int latestVersion = 10;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -393,6 +393,20 @@ bool ChatStore::ensureSchema(std::string* error) {
         if (!exec(db_, "PRAGMA user_version=9", error, "SQLite schema v9 version update failed: ")) return false;
     }
 
+    // Version 10 stores model and reasoning preferences independently per project.
+    if (currentVersion < 10) {
+        const char* ddl = R"SQL(
+ CREATE TABLE project_settings(
+   project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+   model_alias TEXT NOT NULL DEFAULT 'hydrogen',
+   think_level TEXT NOT NULL DEFAULT 'medium',
+   updated_at INTEGER NOT NULL
+ );
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v10 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=10", error, "SQLite schema v10 version update failed: ")) return false;
+    }
+
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
     return true;
 }
@@ -422,6 +436,42 @@ bool ChatStore::setActiveProjectTrusted(bool trusted, std::string* error) {
         return false;
     }
     return true;
+}
+
+bool ChatStore::saveProjectSettings(const ProjectSettings& settings, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    static const std::set<std::string> models{"hydrogen", "carbon", "neon", "argon"};
+    static const std::set<std::string> levels{"low", "medium", "high", "ultra"};
+    if (!models.count(settings.modelAlias) || !levels.count(settings.thinkLevel)) {
+        if (error) *error = "Unsupported project model or thinking preference.";
+        return false;
+    }
+    Statement q(db_, "INSERT INTO project_settings(project_id,model_alias,think_level,updated_at) "
+                     "VALUES(?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET "
+                     "model_alias=excluded.model_alias,think_level=excluded.think_level,updated_at=excluded.updated_at");
+    if (!q.ok() || !q.text(1, activeProjectId_) || !q.text(2, settings.modelAlias) ||
+        !q.text(3, settings.thinkLevel) ||
+        sqlite3_bind_int64(q.p, 4, settings.updatedAt ? settings.updatedAt : now()) != SQLITE_OK ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Save project settings failed: "); return false;
+    }
+    return true;
+}
+
+std::optional<ProjectSettings> ChatStore::loadProjectSettings(std::string* error) const {
+    if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
+    Statement q(db_, "SELECT model_alias,think_level,updated_at FROM project_settings WHERE project_id=?");
+    if (!q.ok() || !q.text(1, activeProjectId_)) {
+        err(error, db_, "Prepare project settings query failed: "); return std::nullopt;
+    }
+    const int rc = sqlite3_step(q.p);
+    if (rc == SQLITE_DONE) return std::nullopt;
+    if (rc != SQLITE_ROW) { err(error, db_, "Load project settings failed: "); return std::nullopt; }
+    ProjectSettings settings;
+    settings.modelAlias = col(q.p, 0);
+    settings.thinkLevel = col(q.p, 1);
+    settings.updatedAt = sqlite3_column_int64(q.p, 2);
+    return settings;
 }
 
 bool ChatStore::saveEditorState(const ProjectEditorState& state, std::string* error) {
