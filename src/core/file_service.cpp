@@ -233,17 +233,50 @@ std::vector<std::string> FileService::listFiles(std::string* error, bool* trunca
     std::sort(out.begin(), out.end());
     return out;
 }
-std::optional<std::string> FileService::readFile(const std::string& relativePath, std::string* error) const {
+std::optional<std::string> FileService::readFile(const std::string& relativePath, std::string* error,
+                                                   FileReadOptions options) const {
     if (rootFd_ < 0) { setError(error, "Open a project folder first."); return std::nullopt; }
     int fd = openRegularFile(rootFd_, relativePath, error);
     if (fd < 0) return std::nullopt;
+    struct stat fileStat{};
+    if (::fstat(fd, &fileStat) != 0) {
+        const int e = errno;
+        ::close(fd);
+        setError(error, "Unable to inspect project file: " + std::string(std::strerror(e)));
+        return std::nullopt;
+    }
+    if (fileStat.st_size < 0 || static_cast<std::uint64_t>(fileStat.st_size) > options.maxBytes) {
+        ::close(fd);
+        setError(error, "Project file exceeds the configured read limit (" +
+                        std::to_string(options.maxBytes) + " bytes).");
+        return std::nullopt;
+    }
     std::string data;
+    data.reserve(static_cast<std::size_t>(fileStat.st_size));
     char buffer[16384];
     while (true) {
-        ssize_t n = ::read(fd, buffer, sizeof(buffer));
-        if (n > 0) data.append(buffer, static_cast<std::size_t>(n));
-        else if (n == 0) break;
-        else if (errno != EINTR) { const int e = errno; ::close(fd); setError(error, "Project file read failed: " + std::string(std::strerror(e))); return std::nullopt; }
+        const ssize_t n = ::read(fd, buffer, sizeof(buffer));
+        if (n > 0) {
+            const auto count = static_cast<std::size_t>(n);
+            if (count > options.maxBytes - data.size()) {
+                ::close(fd);
+                setError(error, "Project file grew beyond the configured read limit.");
+                return std::nullopt;
+            }
+            if (!options.allowBinary && std::memchr(buffer, '\0', count) != nullptr) {
+                ::close(fd);
+                setError(error, "File appears to contain binary data; use an explicit text override to read it.");
+                return std::nullopt;
+            }
+            data.append(buffer, count);
+        } else if (n == 0) {
+            break;
+        } else if (errno != EINTR) {
+            const int e = errno;
+            ::close(fd);
+            setError(error, "Project file read failed: " + std::string(std::strerror(e)));
+            return std::nullopt;
+        }
     }
     ::close(fd);
     return data;
