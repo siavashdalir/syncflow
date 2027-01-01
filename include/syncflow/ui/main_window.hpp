@@ -30,6 +30,7 @@ private:
                        bool bypassDirtyPrompt = false);
     void saveEditor();
     void saveEditorState();
+    void saveProjectSettings();
     void openFile(const std::string& relativePath, bool textOverride = false, bool bypassDirtyPrompt = false);
     void selectChat(const std::string& groupId, const std::string& chatId);
     void createGroup();
