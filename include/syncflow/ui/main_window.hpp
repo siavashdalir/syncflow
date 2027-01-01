@@ -52,6 +52,7 @@ private:
     std::string activeGroupId_, activeChatId_, activeFile_, pendingTextOverridePath_, pendingOpenPath_, pendingProjectPath_, status_;
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
+    bool pendingBaseExisted_ = true;
     std::vector<WriteProposalRecord> pendingWriteQueue_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
