@@ -41,7 +41,7 @@ public:
     bool sendMessage(const std::string& prompt, const std::vector<ChatMessage>& history,
                      const std::vector<std::string>& attachedFiles,
                      const std::string& modelAlias, const std::string& thinkLevel,
-                     bool allowProjectTools = true, std::string* error = nullptr);
+                     bool allowProjectTools = false, std::string* error = nullptr);
     void cancel();
     bool resolveCommandApproval(int commandId, bool approved,
                                 const std::function<bool()>& beforeRelease = {});
