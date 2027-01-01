@@ -22,7 +22,7 @@ bool isWithin(const fs::path& root, const fs::path& candidate) {
     return r == root.end();
 }
 bool badRelative(const std::string& value) {
-    if (value.empty() || value.find('\\0') != std::string::npos) return true;
+    if (value.empty() || value.find('\0') != std::string::npos) return true;
     fs::path p(value);
     if (p.is_absolute() || p.has_root_name()) return true;
     for (const auto& part : p) if (part == "..") return true;
