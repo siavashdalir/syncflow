@@ -95,6 +95,16 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
     }else{
      SandboxResult r=(sandbox_&&files_)?sandbox_->run(files_->workspaceRoot().string(),program,argv):SandboxResult{};
      if(!sandbox_||!files_)r.standardError="Sandbox or project service is unavailable.";
+     LlmEvent commandResult;
+     commandResult.type=LlmEventType::CommandResult;
+     commandResult.commandId=commandId;
+     commandResult.program=program;
+     commandResult.arguments=argv;
+     commandResult.exitCode=r.exitCode;
+     commandResult.timedOut=r.timedOut;
+     commandResult.standardOutput=r.standardOutput;
+     commandResult.standardError=r.standardError;
+     post(std::move(commandResult));
      json_object_object_add(result,"ok",json_object_new_boolean(r.exitCode==0&&!r.timedOut));
      json_object_object_add(result,"exitCode",json_object_new_int(r.exitCode));
      json_object_object_add(result,"timedOut",json_object_new_boolean(r.timedOut));
