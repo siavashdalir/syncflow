@@ -53,6 +53,7 @@ private:
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
     int pendingCommandId_ = -1;
     std::string pendingCommandText_, pendingCommandProgram_;
+    std::string editorBaseContent_;
     std::string pendingRunId_, pendingApprovalId_, activeApprovalId_;
     std::int64_t runEventSequence_ = 0;
     std::vector<std::string> pendingCommandArgs_;
@@ -62,8 +63,9 @@ private:
     bool pendingOpenTextOverride_ = false, pendingClose_ = false;
     int instanceLockFd_ = -1;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
-    bool draftDirty_ = false;
-    long long draftDeadlineMs_ = 0;
+    bool draftDirty_ = false, editorRecoveryPending_ = false;
+    long long draftDeadlineMs_ = 0, editorRecoveryDeadlineMs_ = 0;
+    std::uint64_t editorRecoveryStateId_ = 0;
     int width_ = 1500, height_ = 950;
     int editorScrollLine_ = 0;
     int mapperMode_ = 2;
