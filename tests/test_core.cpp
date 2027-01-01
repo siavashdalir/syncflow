@@ -293,9 +293,9 @@ int main() {
     assert(approvals.size() == 1 && approvals.front().decision == "allowed");
     assert(approvals.front().executionStatus == "running");
     assert(approvals.front().decidedAt == 103);
-    assert(store.completeCommandExecution(approval.id, 0, false, "build complete", "warning",
+    assert(store.completeCommandExecution(approval.id, 0, false, false, "build complete", "warning",
                                           105, &error));
-    assert(!store.completeCommandExecution(approval.id, 1, false, "duplicate", "", 106, &error));
+    assert(!store.completeCommandExecution(approval.id, 1, false, false, "duplicate", "", 106, &error));
     approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 1 && approvals.front().executionStatus == "completed");
     assert(approvals.front().exitCode == 0 && !approvals.front().timedOut);
@@ -322,12 +322,25 @@ int main() {
     timedApproval.requestedAt = 108;
     assert(store.createCommandApproval(timedApproval, &error));
     assert(store.resolveCommandApproval(timedApproval.id, "allowed", 109, &error));
-    assert(store.completeCommandExecution(timedApproval.id, 137, true, "partial output",
+    assert(store.completeCommandExecution(timedApproval.id, 137, true, false, "partial output",
                                           "time limit reached", 110, &error));
     approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 3);
     assert(approvals[2].executionStatus == "timed_out" && approvals[2].timedOut);
     assert(approvals[2].standardOutput == "partial output");
+    CommandApprovalRecord cancelledApproval;
+    cancelledApproval.id = "approval-cancelled";
+    cancelledApproval.runId = run.id;
+    cancelledApproval.commandId = 10;
+    cancelledApproval.program = "make";
+    cancelledApproval.requestedAt = 111;
+    assert(store.createCommandApproval(cancelledApproval, &error));
+    assert(store.resolveCommandApproval(cancelledApproval.id, "allowed", 112, &error));
+    assert(store.completeCommandExecution(cancelledApproval.id, -1, false, true, "partial",
+                                          "cancelled by user", 113, &error));
+    approvals = store.loadCommandApprovals(run.id, &error);
+    assert(approvals.size() == 4);
+    assert(approvals[3].executionStatus == "cancelled");
     assert(store.updateRun(run.id, "running", 103, "", &error));
     assert(store.updateRun(run.id, "completed", 104, "", &error));
     assert(!store.updateRun(run.id, "running", 105, "", &error)); // Terminal runs cannot restart.
