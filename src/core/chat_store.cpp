@@ -532,12 +532,12 @@ bool ChatStore::resolveCommandApproval(const std::string& approvalId, const std:
     }
     return true;
 }
-bool ChatStore::completeCommandExecution(const std::string& approvalId, int exitCode, bool timedOut,
+bool ChatStore::completeCommandExecution(const std::string& approvalId, int exitCode, bool timedOut, bool cancelled,
                                                const std::string& standardOutput,
                                                const std::string& standardError,
                                                std::int64_t completedAt, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
-    const std::string executionStatus = timedOut ? "timed_out" : (exitCode == 0 ? "completed" : "failed");
+    const std::string executionStatus = cancelled ? "cancelled" : (timedOut ? "timed_out" : (exitCode == 0 ? "completed" : "failed"));
     constexpr std::size_t maxCapturedBytes = 64 * 1024;
     const std::string boundedOutput = standardOutput.substr(0, maxCapturedBytes);
     const std::string boundedError = standardError.substr(0, maxCapturedBytes);
