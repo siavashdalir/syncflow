@@ -19,7 +19,7 @@ The SyncFlow event loop follows Xlive's idle-friendly event model: process pendi
 
 The initial layout is 70% Code Editor on the left and 30% on the right. The right column is stacked into Files / Context, Chat History and Code Mapper. Splitter proportions are maintained in the surface; module selection is independent for each of the three right-hand panes. The first milestone does not yet persist a recursive arbitrary split tree or support user-defined modules.
 
-The floating chat composer can be dragged, expanded to a full-screen chat view or undocked into a full-width bottom panel. Draft changes are debounced and stored against the active chat. A chat carries its own attached-file list. The global bar shows the active project and cycles through registered recent project roots. Switching saves the current chat draft, blocks while an agent request or approval is active, and requires Save/Discard/Cancel when the editor is dirty. New project roots are still opened through `SYNCFLOW_WORKSPACE`; a native directory picker and explicit recent-project menu remain planned.
+The floating chat composer can be dragged, expanded to a full-screen chat view or undocked into a full-width bottom panel. Draft changes are debounced and stored against the active chat. A chat carries its own attached-file list. The global bar shows the active project and opens a dropdown of registered recent project roots. Switching saves the current chat draft, blocks while an agent request or approval is active, and requires Save/Discard/Cancel when the editor is dirty. New project roots are still opened through `SYNCFLOW_WORKSPACE`; a native directory picker and explicit recent-project menu remain planned.
 
 ## Editor and scanner
 
