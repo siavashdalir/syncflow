@@ -185,10 +185,13 @@ std::vector<ChatGroup> ChatStore::loadGroups(std::string* error) const {
                 message.id = sqlite3_column_int64(messages.p, 0);
                 message.role = col(messages.p, 1); message.text = col(messages.p, 2);
                 message.createdAt = sqlite3_column_int64(messages.p, 3);
-                message.attachedFiles = loadList(db_, "message_files", "message_id", message.id, error);
-                message.toolCalls = loadList(db_, "message_tool_calls", "message_id", message.id, error);
-                message.changedFiles = loadList(db_, "message_changed_files", "message_id", message.id, error);
-                if (error && !error->empty()) return {};
+                std::string listError;
+                message.attachedFiles = loadList(db_, "message_files", "message_id", message.id, &listError);
+                if (!listError.empty()) { if (error) *error = listError; return {}; }
+                message.toolCalls = loadList(db_, "message_tool_calls", "message_id", message.id, &listError);
+                if (!listError.empty()) { if (error) *error = listError; return {}; }
+                message.changedFiles = loadList(db_, "message_changed_files", "message_id", message.id, &listError);
+                if (!listError.empty()) { if (error) *error = listError; return {}; }
                 chat.messages.push_back(std::move(message));
             }
             if (messageRc != SQLITE_DONE) { err(error, db_, "SQLite message query failed: "); return {}; }
