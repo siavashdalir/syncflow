@@ -198,6 +198,8 @@
         const int h = titleH + rows * rowH + footerH + 8;
         c.fill_stroke_rounded_rect(x, y, w, h, 7, t.surface_elevated, t.border, 1.2);
         drawRaw(c, x + 12, y + 18, "Recent projects", 11, t.text_primary, true);
+        if (!owner_->llmBusy_ && !owner_->hasPendingCommand_ && !owner_->hasPendingWrite_)
+            drawButton(c, {x + w - 96, y + 4, 86, 20}, owner_->projectTrusted_ ? "Revoke trust" : "Trust project", !owner_->projectTrusted_);
         for (int i = 0; i < rows; ++i) {
             const auto& project = projectMenuItems_[(std::size_t)i];
             const int ry = y + titleH + i * rowH;
