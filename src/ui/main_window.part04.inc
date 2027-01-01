@@ -676,27 +676,23 @@ void MainWindow::approveWrite(bool yes) {
             if (canvas_) canvas_->invalidate_all();
             return;
         }
-        FileReadOptions options;
-        options.maxBytes = 16 * 1024 * 1024;
-        std::string readError;
-        auto current = files_.readFile(proposal.filePath, &readError, options);
-        const bool missingFile = !current &&
-            readError.find("No such file or directory") != std::string::npos;
-        const bool baseMatches = proposal.baseExisted
-            ? (current && *current == proposal.baseContent)
-            : missingFile;
-        if (!baseMatches) {
-            if (!store_.resolveWriteProposal(proposal.id, "stale", &error)) {
-                status_ = "File changed since the proposal was created; stale state could not be persisted: " + error;
-                if (canvas_) canvas_->invalidate_all();
-                return;
-            }
-            recordProposalEvent("write_proposal_stale", proposal.filePath);
-            status_ = "Rejected stale write proposal for " + proposal.filePath +
-                "; the file changed after the proposal was created.";
-        } else {
-            std::string writeError;
-            if (!files_.writeFile(proposal.filePath, proposal.proposedContent, &writeError)) {
+        std::string writeError;
+        if (!files_.writeFileIfUnchanged(proposal.filePath, proposal.proposedContent,
+                                         proposal.baseContent, proposal.baseExisted, &writeError)) {
+            if (writeError.rfind("Proposal is stale:", 0) == 0) {
+                if (!store_.resolveWriteProposal(proposal.id, "stale", &error)) {
+                    status_ = "File changed since proposal creation; stale state could not be persisted: " + error;
+                    if (canvas_) canvas_->invalidate_all();
+                    return;
+                }
+                recordProposalEvent("write_proposal_stale", proposal.filePath + "\\n" + writeError);
+                status_ = "Rejected stale write proposal for " + proposal.filePath + ": " + writeError;
+            } else if (writeError.rfind("Proposal saved but parent directory sync failed:", 0) == 0) {
+                if (!store_.resolveWriteProposal(proposal.id, "unknown", &error))
+                    status_ = "Proposal may have been applied but its result is unknown: " + error;
+                else status_ = "Proposal may have been applied; directory sync failed. Inspect " + proposal.filePath;
+                recordProposalEvent("write_proposal_unknown", proposal.filePath + "\\n" + writeError);
+            } else {
                 if (!store_.resolveWriteProposal(proposal.id, "failed", &error)) {
                     status_ = "Write failed: " + writeError + " | Could not persist failure: " + error;
                     if (canvas_) canvas_->invalidate_all();
@@ -704,22 +700,22 @@ void MainWindow::approveWrite(bool yes) {
                 }
                 recordProposalEvent("write_proposal_failed", proposal.filePath + "\\n" + writeError);
                 status_ = "Write failed: " + writeError;
-            } else {
-                if (!store_.resolveWriteProposal(proposal.id, "applied", &error))
-                    status_ = "Saved " + proposal.filePath + "; proposal result could not be persisted and will recover as unknown: " + error;
-                else status_ = "Approved and saved " + proposal.filePath;
-                recordProposalEvent("write_proposal_applied", proposal.filePath);
-                for (auto& group : groups_) for (auto& chat : group.chats) if (chat.id == proposal.chatId) {
-                    ChatMessage note;
-                    note.role = "ai";
-                    note.text = "User approved the proposed write and saved " + proposal.filePath + ".";
-                    note.changedFiles = {proposal.filePath};
-                    note.createdAt = (long long)time(nullptr);
-                    chat.messages.push_back(note);
-                    store_.appendMessage(chat.id, note, nullptr);
-                }
-                openFile(proposal.filePath);
             }
+        } else {
+            if (!store_.resolveWriteProposal(proposal.id, "applied", &error))
+                status_ = "Saved " + proposal.filePath + "; proposal result could not be persisted and will recover as unknown: " + error;
+            else status_ = "Approved and saved " + proposal.filePath;
+            recordProposalEvent("write_proposal_applied", proposal.filePath);
+            for (auto& group : groups_) for (auto& chat : group.chats) if (chat.id == proposal.chatId) {
+                ChatMessage note;
+                note.role = "ai";
+                note.text = "User approved the proposed write and saved " + proposal.filePath + ".";
+                note.changedFiles = {proposal.filePath};
+                note.createdAt = (long long)time(nullptr);
+                chat.messages.push_back(note);
+                store_.appendMessage(chat.id, note, nullptr);
+            }
+            openFile(proposal.filePath);
         }
     }
     pendingWriteQueue_.erase(pendingWriteQueue_.begin());
