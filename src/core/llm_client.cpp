@@ -73,7 +73,22 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
   json_object *candidates=nullptr,*candidate=nullptr,*content=nullptr,*responseParts=nullptr;json_object_object_get_ex(root,"candidates",&candidates);if(!candidates||json_object_array_length(candidates)==0){post({LlmEventType::Error,"Gemini returned no candidates."});json_object_put(root);break;}candidate=json_object_array_get_idx(candidates,0);json_object_object_get_ex(candidate,"content",&content);if(!content){post({LlmEventType::Error,"Gemini candidate did not contain content."});json_object_put(root);break;}json_object_object_get_ex(content,"parts",&responseParts);json_object_array_add(contents,json_object_get(content));bool hasCall=false;
   for(size_t j=0;responseParts&&j<json_object_array_length(responseParts);++j){json_object* p=json_object_array_get_idx(responseParts,j);json_object* call=nullptr;if(!json_object_object_get_ex(p,"functionCall",&call))continue;hasCall=true;std::string name=getStr(call,"name");json_object* args=nullptr;json_object_object_get_ex(call,"args",&args);std::string resultText,path=getStr(args,"path");json_object* result=json_object_new_object();toolCalls.push_back(name+(path.empty()?"":"("+path+")"));
    if(name=="read_file"){std::string e;auto data=(!sensitiveProjectPath(path)&&files_)?files_->readFile(path,&e):std::nullopt;if(sensitiveProjectPath(path))e="Access to credential/configuration paths is blocked for LLM file tools.";if(data){json_object_object_add(result,"ok",json_object_new_boolean(true));addStr(result,"path",path);addStr(result,"content",*data);}else{json_object_object_add(result,"ok",json_object_new_boolean(false));addStr(result,"error",e);}}
-   else if(name=="propose_write_file"){std::string e,contentText=getStr(args,"content");std::filesystem::path resolved;std::string old;if(sensitiveProjectPath(path)){e="Writes to credential/configuration paths are blocked for LLM file tools.";}if(!files_||sensitiveProjectPath(path)||!files_->pathIsAllowed(path,false,&resolved,&e)){json_object_object_add(result,"ok",json_object_new_boolean(false));addStr(result,"error",e.empty()?"Workspace is unavailable.":e);}else{auto prior=files_->readFile(path,nullptr);old=prior?*prior:"";LlmEvent proposal;proposal.type=LlmEventType::WriteProposal;proposal.path=path;proposal.content=contentText;proposal.oldContent=old;proposal.reason=getStr(args,"reason");post(std::move(proposal));json_object_object_add(result,"ok",json_object_new_boolean(true));json_object_object_add(result,"pendingApproval",json_object_new_boolean(true));addStr(result,"path",path);addStr(result,"message","A write proposal is waiting for explicit user approval.");}}
+   else if(name=="propose_write_file"){std::string e,contentText=getStr(args,"content");std::filesystem::path resolved;std::string old;if(sensitiveProjectPath(path)){e="Writes to credential/configuration paths are blocked for LLM file tools.";}if(!files_||sensitiveProjectPath(path)||!files_->pathIsAllowed(path,false,&resolved,&e)){json_object_object_add(result,"ok",json_object_new_boolean(false));addStr(result,"error",e.empty()?"Workspace is unavailable.":e);}else{
+      FileReadOptions baseOptions;baseOptions.maxBytes=16*1024*1024;
+      std::string baseError;auto prior=files_->readFile(path,&baseError,baseOptions);
+      const bool missingBase=!prior&&baseError.find("No such file or directory")!=std::string::npos;
+      if(!prior&&!missingBase){
+       json_object_object_add(result,"ok",json_object_new_boolean(false));
+       addStr(result,"error","Cannot safely capture the current file revision: "+baseError);
+      }else{
+       old=prior?*prior:"";LlmEvent proposal;proposal.type=LlmEventType::WriteProposal;
+       proposal.path=path;proposal.content=contentText;proposal.oldContent=old;
+       proposal.baseExisted=prior.has_value();proposal.reason=getStr(args,"reason");
+       post(std::move(proposal));json_object_object_add(result,"ok",json_object_new_boolean(true));
+       json_object_object_add(result,"pendingApproval",json_object_new_boolean(true));addStr(result,"path",path);
+       addStr(result,"message","A write proposal is waiting for explicit user approval.");
+      }
+     }}
    else if(name=="run_command"){
     std::string program=getStr(args,"program");std::vector<std::string> argv;json_object* arr=nullptr;
     if(json_object_object_get_ex(args,"arguments",&arr)&&arr&&json_object_get_type(arr)==json_type_array)
