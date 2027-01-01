@@ -53,6 +53,12 @@ struct RunEventRecord {
     std::string payload;
     std::int64_t createdAt = 0;
 };
+struct RecoverySummary {
+    std::size_t interruptedRuns = 0;
+    std::size_t cancelledApprovals = 0;
+    std::size_t unknownCommandResults = 0;
+};
+
 struct CommandApprovalRecord {
     std::string id;
     std::string runId;
