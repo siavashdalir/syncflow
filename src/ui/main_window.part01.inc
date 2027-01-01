@@ -152,7 +152,7 @@
                 const std::string path=owner_->pendingTextOverridePath_;
                 owner_->openFile(path,true);
             }else if(!owner_->pendingRelinkPath_.empty()&&!owner_->hasPendingCommand_&&!owner_->hasPendingWrite_&&!owner_->llmBusy_&&
-                     owner_->pendingTextOverridePath_.empty()&&!owner_->editorRecoveryConflict_&&x>width_-150&&x<width_-8){
+                     owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
                 directoryBrowserRelinkPath_=owner_->pendingRelinkPath_;
                 browsePath_=owner_->files_.workspaceRoot();
                 browseScroll_=0;
