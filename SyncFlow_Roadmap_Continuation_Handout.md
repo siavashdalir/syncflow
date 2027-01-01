@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `ce8403ee05ff25e217c287e35ab872d61a1438f5`
+**Latest repository head inspected:** `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
+- Latest commit at handoff: `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -556,19 +556,22 @@ All commits are on `main`:
 | `feb0a5cc467d2e4bd0f5105a79c7616a5acf3aa2` | Document architecture notes for project-scoped persistence |
 | `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` | Use the active default project in legacy run persistence test |
 | `ce8403ee05ff25e217c287e35ab872d61a1438f5` | Assert persisted run project identity matches active default project |
+| `5bee132687ffdbaf571a0e02c89f8ad59954f984` | Update handout after project-scoped persistence implementation |
+| `677611d86223db4c2327bfc396c0c2665681279d` | Correct exact project milestone commit references in handout |
+| `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b` | Record successful schema v5 and project isolation CI validation |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: project-scoped persistence build succeeded; test rerun pending.**
+**Current batch: schema v5 project-scoped persistence CI-validated.**
 
-- GitHub Actions run #223 / ID `53169210568` passed Configure, Build and Test for the editor dirty-state milestone.
-- GitHub Actions run #239 / ID `53169753525` successfully configured and built schema v5/project isolation, but CTest failed at the legacy run persistence assertion because the fixture set `projectId="project-1"` while the active project was `default`.
-- The fixture now uses the active default project and expects the persisted `projectId` to be `default`; corrective commits are `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` and `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
-- GitHub Actions run #241 / ID `53169954485` is in progress for the corrected test head. No result is available yet.
+- GitHub Actions run #239 / ID `53169753525` configured and built successfully, but CTest failed at a legacy fixture that supplied `projectId="project-1"` while the active project was `default`.
+- The fixture and persisted-ID expectation were corrected in commits `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` and `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
+- GitHub Actions run #241 / ID `53169954485` passed Configure, Build and Test for `ce8403ee05ff25e217c287e35ab872d61a1438f5`. This validates schema v5 migration, project registration, legacy-data adoption, cross-project chat/run/approval isolation, and all previous tests.
+- README and handout documentation updates followed; the current handout/README head is `3ab8e7c1951fbb71eb9e9d34b2d13eb02b249d9b`.
 - No local build/test was run.
 
-Once the v5 tests pass, continue with the native project picker/recent-project workflow, project relinking, project-scoped app/editor state, project summaries/context, and the remaining roadmap. Preserve the current active-project ownership checks and extend tests to all project-bound records before broadening project switching.
+Continue with the native project picker/recent-project workflow, project relinking, project-scoped app/editor state, project summaries/context, and the remaining roadmap. Preserve the active-project ownership checks and extend tests to every project-bound record before broadening project switching.
 
 ## 6. Remaining roadmap — completed items removed
 
