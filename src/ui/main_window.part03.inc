@@ -288,6 +288,6 @@
     std::vector<std::pair<std::string,std::string>> projectMenuItems_;
     fs::path browsePath_;
     std::vector<fs::path> browseDirectories_;
-    std::string browseError_;
+    std::string browseError_, directoryBrowserRelinkPath_;
     int browseScroll_ = 0;
     bool browseTruncated_ = false;
