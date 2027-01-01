@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `6100a7034eecc1d83426082783be10d6ac9b4540`
+**Latest repository head inspected:** `6f93b944bcb6acdada07b7ad5edc214598929049`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,11 +23,11 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `6100a7034eecc1d83426082783be10d6ac9b4540`.
-- All work in this batch was committed directly to `main`.
+- Latest commit at handoff: `6f93b944bcb6acdada07b7ad5edc214598929049`.
+- All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- A new workflow run for the latest head was not returned by GitHub Actions lookup. Combined commit status was empty. **The current batch is not CI-validated.**
-- No local checkout/build environment was available in this execution session. Do not claim local compilation or tests passed.
+- GitHub Actions lookup for the current head returned no push workflow run; combined commit status was empty. **This batch is not CI-validated.**
+- No local checkout/build environment was available. The newly added migration tests have not been executed; do not claim compilation or tests passed.
 
 ## 3. Work implemented in this batch
 
@@ -92,6 +92,31 @@ Remaining verification:
 - Review metadata behavior: ownership, ACLs, xattrs, timestamps and read-only destination semantics.
 - `listFiles()` still uses filesystem traversal by path; actual file opens/writes are descriptor-anchored, but lazy bounded discovery and ignore rules remain outstanding.
 
+
+### 3.3 Ordered SQLite migrations and durable run schema — implemented, validation pending
+
+Changes:
+- `src/core/chat_store.cpp`
+  - Replaced the one-shot schema initializer with ordered, transactional migrations.
+  - Fresh databases migrate through schema v1 and v2; existing v1 databases receive only v2.
+  - Databases with a schema version newer than this build supports are rejected without downgrade.
+  - Failed database opens now close the SQLite handle; the schema-version query is finalized before migration begins.
+  - Schema v2 adds `agent_runs`, `run_events` and `command_approvals`, including foreign keys, status/decision checks, per-run event sequence uniqueness, per-run command identity uniqueness and lookup indexes.
+- `tests/test_core.cpp`
+  - Added checks for fresh v0-to-v2 migration and creation of all three durable tables.
+  - Added a v1-to-v2 upgrade check.
+  - Added a deliberately broken migration case to check transactional rollback and unchanged `user_version`.
+  - Added a future-schema rejection check.
+- `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `README.md`
+  - Documented schema v2 and explicitly stated that the new durable tables are not yet connected to the in-memory LLM approval flow.
+
+Important limitations:
+- Run/event/approval persistence APIs and LLM/UI integration are not implemented yet. The new tables are schema foundations, not an active audit trail.
+- The v1 migration test uses a minimal v1-shaped database; add a fixture based on the complete historical v1 schema before considering migration compatibility fully verified.
+- Backup/restore and migration interruption/recovery testing remain outstanding.
+- No build or test was executed in this session.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -120,17 +145,25 @@ All commits are on `main`:
 | `6146f347ffdba779b78161b2f68cff690b10ad44` | Render command approval details in all chat layouts |
 | `6f674f1129f8803a09df443452e01338806ed07b` | Correct atomic-write implementation details in security notes |
 | `6100a7034eecc1d83426082783be10d6ac9b4540` | Mark latest security batch validation as pending |
+| `a8f822e2889636a052d2fc28547fcda1eeb9e2ab` | Add ordered schema migration for durable agent run records |
+| `c0bd617563ea1d4b6737b6f4173f746700c52948` | Test fresh and upgraded SyncFlow database migrations |
+| `9aa23e2e73815e28947925e9d9a2f0f861ab9d0e` | Fix migration test SQLite handle declaration |
+| `a8fc59647e38a85290d1c993c5e13b24a6c3b60d` | Document durable run and approval schema |
+| `3ed07d424fcc8dac975b75cfe6e32c550b1ae9d6` | Document durable approval audit schema status |
+| `3ef0346592480831a1c67fd86964530d98acba7a` | Update SyncFlow persistence schema status |
+| `ae773b4e2594b4370124c73a21e862f91401c0ad` | Close failed database opens and release migration version query |
+| `6f93b944bcb6acdada07b7ad5edc214598929049` | Cover rollback of failed database migrations |
 
 ## 5. Validation state
 
-**Current batch: pending.**
+**Current batch: implementation committed; validation pending.**
 
 - Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions lookup for current head `6100a7034eecc1d83426082783be10d6ac9b4540` returned no push workflow runs.
+- GitHub Actions lookup for current head `6f93b944bcb6acdada07b7ad5edc214598929049` returned no push workflow runs.
 - Combined commit status for current head returned no statuses.
-- No local build/test was run in this session.
+- No local build/test was run in this session. The new migration regression tests are present but unexecuted.
 
-The next validation should run the complete configured CMake build and CTest suite on the current `main` head, then fix any compile/test failures before expanding the implementation. In particular, verify the Xlive UI build, `openat2` include/API compatibility, command approval wait/notify lifecycle, and the new parent-symlink tests.
+The consolidated validation should run the complete configured CMake build and CTest suite against the current `main` head. Implementation should continue in parallel with focused source review and test additions; unavailable CI must not block dependency-safe roadmap work. Prioritize verifying migration behavior against a complete historical v1 database, rollback after migration failure, schema constraints, the Xlive UI build, `openat2` compatibility, command approval wait/notify lifecycle and parent-symlink resistance.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -147,10 +180,9 @@ The next validation should run the complete configured CMake build and CTest sui
    - Validate openat2 and fallback behavior.
    - Define ACL/xattr/ownership and read-only-file behavior.
 3. **Database migrations and failure coverage (BUG-005, partial)**
-   - Add ordered migrations beyond `user_version=1`.
-   - Test migration from version 0 and unsupported future versions.
+   - Add a full historical-v1 database fixture and verify the v1-to-v2 migration preserves existing chat data.
    - Test rollback for group, draft and all child-row failure paths.
-   - Add backup/restore after migration model stabilizes.
+   - Add backup/restore and interrupted-upgrade recovery after the migration model stabilizes.
 4. **Project-scoped persistence (BUG-006)**
    - Stable project IDs and project registry.
    - Scope chats, tasks, attachments, settings, context and runs to project identity.
@@ -262,10 +294,10 @@ The next validation should run the complete configured CMake build and CTest sui
 ## 8. Required next engineering sequence
 
 1. Inspect live `main`, latest commits, changed source, docs, tests and CI before editing.
-2. Run the full CMake build and CTest suite for `6100a7034eecc1d83426082783be10d6ac9b4540`; do not assume it passes.
-3. Fix compilation and regression failures before adding more features.
-4. Add dedicated automated command-approval lifecycle tests and race-stress tests for FileService.
-5. Complete command risk policy and durable approval/run records.
+2. Treat the full CMake build and CTest suite as consolidated validation; run focused checks when practical, but do not block safe implementation on unavailable CI.
+3. Add a complete historical-v1 database fixture and continue migration rollback/recovery coverage.
+4. Add durable run/event/approval persistence APIs and wire them into the command approval lifecycle, with dedicated automated allow/deny/stale-ID/cancellation tests.
+5. Add race-stress tests for FileService and complete command risk policy.
 6. Continue Phase 0: migrations, project-scoped persistence, editor dirty/recovery state, proposal queue, safe process launch and bounded discovery.
 7. Continue Phases 1–6 in dependency order; prioritize architecture, security and data integrity over visual polish.
 8. Update README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` in place.
@@ -302,7 +334,7 @@ Continue implementing the SyncFlow roadmap using this handout and the live GitHu
 
 Repository: `https://github.com/siavashdalir/syncflow`  
 Branch: `main`  
-Last recorded head: `6100a7034eecc1d83426082783be10d6ac9b4540`
+Last recorded head: `6f93b944bcb6acdada07b7ad5edc214598929049`
 
 **Execution directive from the user:**
 
@@ -310,13 +342,7 @@ Last recorded head: `6100a7034eecc1d83426082783be10d6ac9b4540`
 
 Start by inspecting the live `main` branch, current head, recent commits, README, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, relevant source/header files, tests and available CI state. Treat the live repository as authoritative; the handout is a continuity aid, not a substitute for inspecting current code. Preserve the native C++17/Xlive/X11/Cairo/PangoCairo architecture and existing project decisions.
 
-The last recorded batch implemented:
-- A per-invocation command approval gate: the Gemini worker waits for an explicit native UI Allow/Deny decision before invoking the sandbox; cancellation wakes the wait.
-- A command review overlay showing executable, arguments, working directory and backend context.
-- Descriptor-anchored FileService reads and writes using `openat2` with a no-symlink `openat` fallback, plus parent-symlink regression coverage.
-- Updated README, architecture and security documentation.
-
-These changes were not validated by a new CI run or local build in the last recorded session. Approval is not yet durable; command risk classification, project-scoped remembered policies, approval/run audit records, dedicated approval lifecycle tests and FileService race-stress tests remain outstanding. Verify the current code and repository state rather than assuming the handout is still current.
+The last recorded implementation batch added ordered SQLite schema migrations through version 2 and schema foundations for durable agent runs, run events and command approvals. It added fresh-database, v1-upgrade, failed-migration rollback and future-schema rejection tests, and updated canonical documentation. These tests have not been executed. The new durable tables are not yet wired to runtime persistence; do not describe them as an active audit log. The previous batch's in-memory command approval gate and descriptor-anchored FileService remain implemented but not newly validated. Verify the current code and repository state rather than assuming this handout is current.
 
 Proceed implementation-first. You may run focused checks when practical, but do not make running the entire test suite a prerequisite for every next feature. Where execution or CI is unavailable, inspect the code carefully, add appropriate tests, record the validation gap, and continue with the next dependency-safe implementation batch. Make routine implementation decisions without asking the user to approve every detail. Ask only when a decision is genuinely consequential, ambiguous or difficult to reverse. Do not introduce speculative shortcuts that compromise security, data integrity or the established architecture.
 
