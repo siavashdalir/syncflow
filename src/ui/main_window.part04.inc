@@ -81,9 +81,32 @@ bool MainWindow::initialize() {
     activeGroupId_=groups_.front().id;if(!groups_.front().chats.empty())activeChatId_=groups_.front().chats.front().id;
     for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_){attachedFiles_=c.attachedFiles;break;}
     editor_.setText("// Open a project file from the Files pane to begin.\n", "cpp");
+    editorRecoveryStateId_ = editor_.stateId();
+    std::string editorRecoveryNotice;
+    std::string editorRecoveryError;
+    auto editorRecovery = store_.loadEditorRecovery(&editorRecoveryError);
+    if (!editorRecoveryError.empty()) {
+        editorRecoveryNotice = " | Editor recovery lookup failed: " + editorRecoveryError;
+    } else if (editorRecovery && editorRecovery->baseExisted) {
+        FileReadOptions recoveryOptions;
+        recoveryOptions.maxBytes = 16 * 1024 * 1024;
+        std::string diskError;
+        auto diskContent = files_.readFile(editorRecovery->filePath, &diskError, recoveryOptions);
+        if (diskContent && *diskContent == editorRecovery->baseContent) {
+            activeFile_ = editorRecovery->filePath;
+            editorBaseContent_ = editorRecovery->baseContent;
+            editor_.setText(editorRecovery->bufferContent, languageFor(activeFile_));
+            editor_.markDirty();
+            editorRecoveryStateId_ = editor_.stateId();
+            editorRecoveryNotice = " | Restored unsaved editor content for " + activeFile_;
+        } else {
+            editorRecoveryNotice = " | An editor recovery snapshot for " + editorRecovery->filePath +
+                " was retained because the disk file changed or could not be read.";
+        }
+    }
     canvas_=std::make_unique<ui::Canvas>(window_,width_,height_);
     surface_=canvas_->add<WorkspaceSurface>(this);surface_->setBounds(width_,height_);surface_->r={0,0,width_,height_};for(auto&g:groups_)for(auto&c:g.chats)if(c.id==activeChatId_)surface_->setComposerText(c.draft);
-    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");
+    running_=true;status_="Project: "+files_.workspaceRoot().string()+" | Sandbox: "+(sandbox_.isAvailable()?sandbox_.backendName():"unavailable")+recoveryNotice+editorRecoveryNotice+(fileListTruncated_?" | File listing truncated; add rules to .syncflowignore.":"");
     canvas_->invalidate_all();return true;
 }
 
