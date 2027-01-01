@@ -17,7 +17,7 @@
         fw::Cairo c(cr);
         const auto& t = theme::active_tokens();
         c.fill_rect(0, 0, width_, height_, t.window_bg);
-        if (chatFullscreen_) { drawFullscreenChat(c); return; }
+        if (chatFullscreen_) { drawFullscreenChat(c); if(owner_->hasPendingCommand_)drawCommandApproval(c); return; }
 
         const int topBar = 38;
         const int statusHeight = 18;
@@ -28,6 +28,7 @@
         if (chatUndocked_) drawUndockedChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
         else drawFloatingChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
         drawStatus(c, height_ - 18);
+        if(owner_->hasPendingCommand_)drawCommandApproval(c);
     }
 
     void handleKey(XKeyEvent& key, KeySym sym, const std::string& utf8) {
