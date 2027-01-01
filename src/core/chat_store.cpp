@@ -558,6 +558,103 @@ bool ChatStore::completeCommandExecution(const std::string& approvalId, int exit
     }
     return true;
 }
+bool ChatStore::recoverInterruptedState(RecoverySummary* summary, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    RecoverySummary recovered;
+    struct InterruptedApproval {
+        std::string id;
+        std::string runId;
+        std::string decision;
+        std::string executionStatus;
+    };
+    std::vector<InterruptedApproval> approvals;
+    std::vector<std::string> runs;
+    {
+        Statement q(db_, "SELECT id,run_id,decision,execution_status FROM command_approvals "
+                         "WHERE decision='pending' OR (decision='allowed' AND execution_status='running')");
+        if (!q.ok()) { err(error, db_, "Find interrupted approvals failed: "); return false; }
+        int rc;
+        while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) {
+            approvals.push_back({col(q.p, 0), col(q.p, 1), col(q.p, 2), col(q.p, 3)});
+        }
+        if (rc != SQLITE_DONE) { err(error, db_, "Read interrupted approvals failed: "); return false; }
+    }
+    {
+        Statement q(db_, "SELECT id FROM agent_runs WHERE status IN ('queued','running')");
+        if (!q.ok()) { err(error, db_, "Find interrupted runs failed: "); return false; }
+        int rc;
+        while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) runs.push_back(col(q.p, 0));
+        if (rc != SQLITE_DONE) { err(error, db_, "Read interrupted runs failed: "); return false; }
+    }
+
+    const std::int64_t recoveredAt = now();
+    Transaction transaction(db_);
+    if (!transaction.active) { err(error, db_, "Begin interrupted-state recovery failed: "); return false; }
+    auto appendRecoveryEvent = [&](const std::string& runId, const std::string& type,
+                                   const std::string& payload) -> bool {
+        Statement q(db_, "INSERT INTO run_events(run_id,sequence,event_type,payload,created_at) "
+                         "VALUES(?,COALESCE((SELECT MAX(sequence)+1 FROM run_events WHERE run_id=?),0),?,?,?)");
+        return q.ok() && q.text(1, runId) && q.text(2, runId) && q.text(3, type) &&
+               q.text(4, payload) && sqlite3_bind_int64(q.p, 5, recoveredAt) == SQLITE_OK &&
+               sqlite3_step(q.p) == SQLITE_DONE;
+    };
+
+    for (const auto& approval : approvals) {
+        if (approval.decision == "pending") {
+            Statement q(db_, "UPDATE command_approvals SET decision='cancelled',execution_status='cancelled',"
+                             "decided_at=?,completed_at=? WHERE id=? AND decision='pending'");
+            if (!q.ok() || sqlite3_bind_int64(q.p, 1, recoveredAt) != SQLITE_OK ||
+                sqlite3_bind_int64(q.p, 2, recoveredAt) != SQLITE_OK || !q.text(3, approval.id) ||
+                sqlite3_step(q.p) != SQLITE_DONE) {
+                err(error, db_, "Cancel stale command approval failed: "); return false;
+            }
+            if (sqlite3_changes(db_) == 1) {
+                ++recovered.cancelledApprovals;
+                if (!appendRecoveryEvent(approval.runId, "command_approval_cancelled_on_recovery", approval.id)) {
+                    err(error, db_, "Record stale approval recovery event failed: "); return false;
+                }
+            }
+        } else if (approval.decision == "allowed" && approval.executionStatus == "running") {
+            const std::string note = "Execution result unavailable: application stopped before the result was persisted.";
+            Statement q(db_, "UPDATE command_approvals SET execution_status='unknown',"
+                             "stderr=CASE WHEN stderr='' THEN ? ELSE stderr || char(10) || ? END,"
+                             "completed_at=? WHERE id=? AND decision='allowed' AND execution_status='running'");
+            if (!q.ok() || !q.text(1, note) || !q.text(2, note) ||
+                sqlite3_bind_int64(q.p, 3, recoveredAt) != SQLITE_OK || !q.text(4, approval.id) ||
+                sqlite3_step(q.p) != SQLITE_DONE) {
+                err(error, db_, "Mark interrupted command result unknown failed: "); return false;
+            }
+            if (sqlite3_changes(db_) == 1) {
+                ++recovered.unknownCommandResults;
+                if (!appendRecoveryEvent(approval.runId, "command_execution_unknown_on_recovery", approval.id)) {
+                    err(error, db_, "Record interrupted command event failed: "); return false;
+                }
+            }
+        }
+    }
+
+    for (const auto& runId : runs) {
+        const std::string note = "Run interrupted because the application stopped before completion.";
+        Statement q(db_, "UPDATE agent_runs SET status='failed',finished_at=?,"
+                         "error=CASE WHEN error='' THEN ? ELSE error || char(10) || ? END "
+                         "WHERE id=? AND status IN ('queued','running')");
+        if (!q.ok() || sqlite3_bind_int64(q.p, 1, recoveredAt) != SQLITE_OK ||
+            !q.text(2, note) || !q.text(3, note) || !q.text(4, runId) ||
+            sqlite3_step(q.p) != SQLITE_DONE) {
+            err(error, db_, "Mark interrupted agent run failed: "); return false;
+        }
+        if (sqlite3_changes(db_) == 1) {
+            ++recovered.interruptedRuns;
+            if (!appendRecoveryEvent(runId, "run_interrupted_on_recovery", note)) {
+                err(error, db_, "Record interrupted run event failed: "); return false;
+            }
+        }
+    }
+
+    if (!transaction.commit()) { err(error, db_, "Commit interrupted-state recovery failed: "); return false; }
+    if (summary) *summary = recovered;
+    return true;
+}
 std::vector<CommandApprovalRecord> ChatStore::loadCommandApprovals(const std::string& runId,
                                                                     std::string* error) const {
     std::vector<CommandApprovalRecord> approvals;
