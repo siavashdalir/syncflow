@@ -424,7 +424,7 @@ Changes:
 - Updated README, architecture and security documentation.
 
 Limitations:
-- Stale detection uses exact base-content comparison, not a cryptographic hash or atomic compare-and-swap write; a concurrent external writer could still race between comparison and replacement.
+- Stale detection uses exact base-content comparison, then rechecks target inode/size/timestamps immediately before atomic replacement; new files use no-replace creation. This is not a kernel-level atomic compare-and-swap, so a narrow race remains against non-cooperating external writers between final metadata check and rename. No cryptographic hash is stored.
 - The review card previews one line of before/proposed content rather than a complete unified diff.
 - The queue is capped at eight pending proposals per project and 16 MiB per content field.
 - GitHub Actions run ID `53172637496` passed Configure, Build and Test for the schema-v7 queue API and regression tests. Run ID `53172752708` also passed Configure, Build and Test for the integrated queue UI, stale-base checks, review preview and run-timeline updates. A small follow-up makes empty existing files display distinctly from new files; that last preview refinement is newer than the green run.
@@ -533,6 +533,14 @@ Verified project persistence and recent-project switching commits:
 - `563074a54b9b8c69c0c7b9328b96b6cf19ba612d` — preserve base-existence state in proposal UI.
 - `ba429c7bdc19d249306fdb4c0700f795114427b1` — distinguish empty existing files from new files in preview.
 - `2f9d4ee08aea16c61a1387ed8650f213c105b89d` — record successful proposal queue CI validation in README.
+- `bb21b3654946b748853cb895614e320e46d44779` — expose compare-before-write file service API.
+- `28449ce1207dc4a077109d14bbad04e58774b91a` — implement descriptor-anchored compare-before-write.
+- `532815ad4ca6724f9760370c839749ec544acf88` — apply proposals through compare-before-write.
+- `219b3e97af14444999ebd18995ec653a9161b65a` — test existing/new target compare-before-write behavior.
+- `db5437c0bcf6dbf643182e61fb6ce73d56eca36d` — document compare-before-write architecture.
+- `cd9ba03d2bc1e17a8667b7219a4cb3eb3a4a1dce` — document residual external-writer race.
+- `fe0617f5a5a166e39254ceb5015f08d4d9175942` — record latest proposal preview and CAS validation state.
+
 
 - `d2d26b2daa71b0bf642eed09cb3116c0cc0faa2b` — document schema v7 proposal storage.
 - `62c9d92de11148c277a4b0030dc6d326ec52c330` — document proposal stale-base validation.
