@@ -297,7 +297,7 @@ int main() {
     sqlite3_stmt* schemaVersion = nullptr;
     ChatStore store;
     const auto dbPath = (temp / "history.sqlite").string();
-    assert(store.open(dbPath, &error));
+    if (!store.open(dbPath, &error)) { std::cerr << "ChatStore open failed: " << error << "\\n"; assert(false); }
     // Fresh databases are migrated through the ordered v1 and v2 migrations.
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
