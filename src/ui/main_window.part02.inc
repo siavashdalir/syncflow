@@ -36,7 +36,7 @@ private:
         c.fill_rect(0,0,width_,topBar,t.surface_taskbar);
         c.fill_rect(0,topBar-1,width_,1,t.border);
         drawRaw(c,14,24,"SyncFlow",14,t.accent,true);
-        const bool trustedProject = owner_->store_.activeProjectTrusted();
+        const bool trustedProject = owner_->projectTrusted_;
         const std::string projectName = owner_->files_.workspaceRoot().filename().string();
         drawRaw(c,104,23,"Project: "+(projectName.empty()?std::string("Workspace"):projectName)+(trustedProject?"":"  [UNTRUSTED]")+"  ▾",11.5,trustedProject?t.text_secondary:t.accent);
         drawButton(c,{width_-420,7,110,24},owner_->modelAlias_);
