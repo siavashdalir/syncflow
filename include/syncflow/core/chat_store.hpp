@@ -1,0 +1,30 @@
+#pragma once
+#include "syncflow/core/types.hpp"
+#include <sqlite3.h>
+#include <string>
+#include <vector>
+
+namespace syncflow {
+class ChatStore {
+public:
+    ChatStore() = default;
+    ~ChatStore();
+    ChatStore(const ChatStore&) = delete;
+    ChatStore& operator=(const ChatStore&) = delete;
+    bool open(const std::string& databasePath, std::string* error = nullptr);
+    void close();
+    bool ensureSchema(std::string* error = nullptr);
+    std::vector<ChatGroup> loadGroups(std::string* error = nullptr) const;
+    bool saveGroup(const ChatGroup& group, std::string* error = nullptr);
+    bool saveChat(const Chat& chat, std::string* error = nullptr);
+    bool saveDraft(const std::string& chatId, const std::string& draft,
+                   const std::vector<std::string>& files, std::string* error = nullptr);
+    bool appendMessage(const std::string& chatId, const ChatMessage& message, std::string* error = nullptr);
+    bool saveAppState(const std::string& key, const std::string& value, std::string* error = nullptr);
+    std::string loadAppState(const std::string& key, std::string* error = nullptr) const;
+    std::string databasePath() const { return path_; }
+private:
+    sqlite3* db_ = nullptr;
+    std::string path_;
+};
+}

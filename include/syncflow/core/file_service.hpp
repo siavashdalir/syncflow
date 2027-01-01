@@ -1,0 +1,21 @@
+#pragma once
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace syncflow {
+class FileService {
+public:
+    explicit FileService(std::filesystem::path workspaceRoot = {});
+    bool setWorkspaceRoot(const std::filesystem::path& path, std::string* error = nullptr);
+    std::filesystem::path workspaceRoot() const;
+    std::vector<std::string> listFiles(std::string* error = nullptr) const;
+    std::optional<std::string> readFile(const std::string& relativePath, std::string* error = nullptr) const;
+    bool writeFile(const std::string& relativePath, const std::string& contents, std::string* error = nullptr) const;
+    bool pathIsAllowed(const std::string& relativePath, bool mustExist,
+                       std::filesystem::path* resolved = nullptr, std::string* error = nullptr) const;
+private:
+    std::filesystem::path root_;
+};
+}

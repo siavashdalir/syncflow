@@ -1,0 +1,42 @@
+# SyncFlow architecture
+
+## Platform
+
+SyncFlow reuses the retained-mode native UI framework maintained in `siavashdalir/xlive`, pinned as the `third_party/xlive` Git submodule. The UI is C++17 + Xlib + Cairo + PangoCairo. `ui::Canvas` owns retained `ui::Widget` instances, paints dirty rectangles into a backing Pixmap and blits them to X11. PangoCairo supplies UTF-8 shaping, bidirectional text layout and system font fallback. `fw::InputBox` supplies the native input and clipboard behavior. `theme::active_tokens()` supplies the semantic colors.
+
+The SyncFlow event loop follows Xlive's idle-friendly event model: process pending X events, run the animation scheduler, flush dirty canvases, and block in `poll()` on the X connection and the LLM worker's wake pipe. It does not introduce a second GUI event loop or embed a browser.
+
+## Layers
+
+- `src/ui`: Xlib window, XIM input context, retained Xlive canvas surface, initial 70/30 workspace, splitters, Files, Chat History, Code Mapper, composer, and editor rendering.
+- `src/editor`: independent source scanner and editable document model. Token/fold/symbol offsets are byte offsets into UTF-8 source; visual text layout is handled through PangoCairo.
+- `src/core/file_service.cpp`: project-root path validation, symlink containment and atomic file replacement.
+- `src/core/chat_store.cpp`: SQLite storage for groups, chats, messages, drafts, attachments, tool calls and app/editor state.
+- `src/core/llm_client.cpp`: Gemini REST client, function declarations, tool execution and an event queue signaled to the UI through a non-blocking pipe.
+- `src/core/sandbox.cpp`: bubblewrap / optional Incus command execution boundary, argument-vector launch, output capture and resource limits.
+
+## Workspace model
+
+The initial layout is 70% Code Editor on the left and 30% on the right. The right column is stacked into Files / Context, Chat History and Code Mapper. Splitter proportions are maintained in the surface; module selection is independent for each of the three right-hand panes. The first milestone does not yet persist a recursive arbitrary split tree or support user-defined modules.
+
+The floating chat composer can be dragged, expanded to a full-screen chat view or undocked into a full-width bottom panel. Draft changes are debounced and stored against the active chat. A chat carries its own attached-file list.
+
+## Editor and scanner
+
+The browser `codePad` DOM, synthetic caret, invisible textarea and event listener registry were not translated literally. SyncFlow uses a C++ `EditorDocument` as the source of truth for text, selection, caret, undo/redo and fold state; the retained Xlive canvas renders visible lines with syntax colors and line numbers. The scanner produces token spans, line starts, delimiter pairs, fold ranges, symbol records, searchables and basic diagnostics.
+
+The scanner recognizes common constructs for JavaScript/TypeScript, PHP, CSS, HTML/XML/SVG, JSON, Python, C, C++, Markdown and YAML. It is intentionally fault-tolerant for incomplete edits, but it is not equivalent to Tree-sitter or compiler semantic analysis. Full language grammars, incremental parse updates, reliable nested folds, scope resolution, autocomplete ranking and compare mode remain planned work.
+
+## AI tool boundary
+
+The initial Gemini adapter uses one normalized internal tool loop:
+
+1. `read_file(path)` reads a project-relative text file through `FileService`.
+2. `propose_write_file(path, content, reason)` validates a project-relative destination and presents a proposal. Only an explicit user approval calls `FileService::writeFile`.
+3. `run_command(program, arguments)` runs an allowlisted executable in the configured sandbox backend. Arguments are passed individually; SyncFlow does not concatenate an agent-supplied shell string.
+
+The Gemini API key is read from the environment. Model aliases are mapped to configured model IDs. A long-running network request is cancellable via libcurl's transfer-progress callback.
+
+## Persistence
+
+SQLite tables include `chat_groups`, `chats`, `messages`, `app_state` and `editor_state`. SQLite foreign keys are enabled and WAL mode is requested. Chat drafts and attachments are restored when a chat is selected. The editor model's document/fold state API exists, but full editor-state restoration UI is not yet integrated.

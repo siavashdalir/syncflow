@@ -1,0 +1,110 @@
+    bool handleInputEvent(XEvent& e, Display* dpy, Window win) {
+        if (e.type == ButtonPress) {
+            const int x = e.xbutton.x, y = e.xbutton.y;
+            const bool composerHit = chatInput_.rect().contains(x, y);
+            const bool searchHit = searchInput_.rect().contains(x, y);
+            if (!composerHit) chatInput_.set_focused(false);
+            if (!searchHit) searchInput_.set_focused(false);
+        }
+        if (chatInput_.handle_xevent(dpy, win, e)) return true;
+        if (searchInput_.handle_xevent(dpy, win, e)) return true;
+        return false;
+    }
+
+    void draw(cairo_t* cr, double) override {
+        if (!owner_) return;
+        currentCr_ = cr;
+        fw::Cairo c(cr);
+        const auto& t = theme::active_tokens();
+        c.fill_rect(0, 0, width_, height_, t.window_bg);
+        if (chatFullscreen_) { drawFullscreenChat(c); return; }
+
+        const int topBar = 38;
+        const int statusHeight = 18;
+        int chatHeight = chatUndocked_ ? 262 + statusHeight : 58 + statusHeight;
+        int workBottom = std::max(topBar + 80, height_ - chatHeight);
+        drawGlobalBar(c, topBar);
+        drawWorkspace(c, topBar, workBottom - topBar);
+        if (chatUndocked_) drawUndockedChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
+        else drawFloatingChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
+        drawStatus(c, height_ - 18);
+    }
+
+    void handleKey(XKeyEvent& key, KeySym sym, const std::string& utf8) {
+        if (!owner_ || chatInput_.is_focused() || searchInput_.is_focused()) return;
+        const bool ctrl = (key.state & ControlMask) != 0;
+        const bool shift = (key.state & ShiftMask) != 0;
+        if (ctrl && (sym == XK_s || sym == XK_S)) { owner_->saveEditor(); return; }
+        if (ctrl && (sym == XK_z || sym == XK_Z)) { owner_->editor_.undo(); owner_->canvas_->invalidate_all(); return; }
+        if (ctrl && (sym == XK_y || sym == XK_Y)) { owner_->editor_.redo(); owner_->canvas_->invalidate_all(); return; }
+        if (ctrl && (sym == XK_a || sym == XK_A)) { owner_->editor_.selectAll(); owner_->canvas_->invalidate_all(); return; }
+        if (ctrl && (sym == XK_f || sym == XK_F)) { searchVisible_ = !searchVisible_; owner_->canvas_->invalidate_all(); return; }
+        if (ctrl && sym == XK_g) { gotoVisible_ = !gotoVisible_; owner_->canvas_->invalidate_all(); return; }
+        if (sym == XK_Escape) { searchVisible_ = gotoVisible_ = false; return; }
+
+        const std::string& text = owner_->editor_.text();
+        const auto& scan = owner_->editor_.scanMap();
+        std::size_t p = owner_->editor_.caret();
+        if (sym == XK_Left) { owner_->editor_.setCaret(previousUtf8(text,p), shift); }
+        else if (sym == XK_Right) { owner_->editor_.setCaret(nextUtf8(text,p), shift); }
+        else if (sym == XK_Home || sym == XK_End) {
+            int line = lineForOffset(scan, p); std::size_t start = lineOffset(scan, line);
+            std::size_t end = text.find('\n', start); if (end == std::string::npos) end = text.size();
+            owner_->editor_.setCaret(sym == XK_Home ? start : end, shift);
+        } else if (sym == XK_Up || sym == XK_Down) {
+            int line = lineForOffset(scan, p); std::size_t start = lineOffset(scan, line);
+            std::size_t col = p - start;
+            int targetLine = std::clamp(line + (sym == XK_Up ? -1 : 1), 1, scan.lineCount);
+            std::size_t targetStart = lineOffset(scan, targetLine), targetEnd = text.find('\n', targetStart);
+            if (targetEnd == std::string::npos) targetEnd = text.size();
+            owner_->editor_.setCaret(std::min(targetStart + col, targetEnd), shift);
+        } else if (sym == XK_BackSpace) owner_->editor_.backspace();
+        else if (sym == XK_Delete) owner_->editor_.eraseForward();
+        else if (sym == XK_Return || sym == XK_KP_Enter) owner_->editor_.insert("\n");
+        else if (sym == XK_Tab) owner_->editor_.insert("    ");
+        else if (!ctrl && !(key.state & Mod1Mask) && !utf8.empty()) owner_->editor_.insert(utf8);
+        int line = lineForOffset(owner_->editor_.scanMap(), owner_->editor_.caret());
+        if (line < owner_->editorScrollLine_ + 3) owner_->editorScrollLine_ = std::max(0, line - 4);
+        else if (line > owner_->editorScrollLine_ + editorPageRows_ - 4) owner_->editorScrollLine_ = line - editorPageRows_ + 4;
+        owner_->canvas_->invalidate_all();
+    }
+
+    void mouseWheel(int x, int y, int delta) {
+        if (!owner_) return;
+        if (topPane_.outer.contains(x,y) && moduleTop_=="fileSelector") fileScroll_ = std::max(0, fileScroll_ - delta);
+        else if (middlePane_.outer.contains(x,y) && moduleMiddle_=="chatHistory") historyScroll_ = std::max(0, historyScroll_ - delta);
+        else if (leftPane_.body.contains(x,y)) editorScrollLine_ = std::max(0, editorScrollLine_ - delta);
+        owner_->canvas_->invalidate_all();
+    }
+
+    void click(int x, int y) {
+        if (!owner_) return;
+        if(y>=height_-18&&owner_->hasPendingWrite_){if(x>width_-150&&x<width_-80)owner_->approveWrite(true);else if(x>width_-78)owner_->approveWrite(false);return;}
+        const int topBar = 38;
+        const int statusHeight = 18;
+        int chatHeight = (chatUndocked_ ? 262 : 58) + statusHeight;
+        int workBottom = height_ - chatHeight;
+        if (chatFullscreen_) { clickFullscreenChat(x,y); return; }
+        if (y < topBar) { clickGlobalBar(x,y); return; }
+        if (chatUndocked_ && y >= workBottom) { clickChatBar(x,y,workBottom); return; }
+        if (!chatUndocked_ && y >= workBottom) { clickChatBar(x,y,workBottom); return; }
+        if (y>=leftPane_.outer.y && y<leftPane_.outer.y+26 && x>leftPane_.outer.x+leftPane_.outer.w-110){owner_->saveEditor();return;}
+        if (draggingMainSplit_ || draggingTopSplit_ || draggingBottomSplit_ || draggingChat_) return;
+        if (x >= splitX_ - 4 && x <= splitX_ + 4) { draggingMainSplit_ = true; return; }
+        if (x >= topPane_.outer.x && x < topPane_.outer.x+8 && std::abs(y-(topPane_.outer.y+topPane_.outer.h))<5) { draggingTopSplit_=true; return; }
+        if (x >= topPane_.outer.x && x < topPane_.outer.x+8 && std::abs(y-(middlePane_.outer.y+middlePane_.outer.h))<5) { draggingBottomSplit_=true; return; }
+        if (topPane_.outer.contains(x,y)||middlePane_.outer.contains(x,y)||bottomPane_.outer.contains(x,y)) { clickRightPane(x,y); return; }
+        if (leftPane_.body.contains(x,y)) { clickEditor(x,y); return; }
+        if (searchVisible_ && findRect_.contains(x,y)) { searchInput_.set_focused(true); return; }
+        if (gotoVisible_ && gotoRect_.contains(x,y)) { gotoVisible_=false; return; }
+    }
+
+    void pointerMove(int x, int y, bool down) {
+        if (!owner_ || !down) return;
+        if (draggingMainSplit_) { splitRatio_ = std::clamp((double)x/std::max(1,width_),0.45,0.85); owner_->canvas_->invalidate_all(); return; }
+        if (draggingTopSplit_) {
+            const int fullRightHeight = std::max(1, bottomPane_.outer.y + bottomPane_.outer.h - topPane_.outer.y);
+            rightTopRatio_ = std::clamp((double)(y - topPane_.outer.y) / fullRightHeight, 0.20, 0.56);
+            owner_->canvas_->invalidate_all();
+            return;
+        }

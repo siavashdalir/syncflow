@@ -1,0 +1,44 @@
+#pragma once
+#include "syncflow/core/types.hpp"
+#include <atomic>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace syncflow {
+class FileService;
+class SandboxRunner;
+enum class LlmEventType { Status, Response, Error, WriteProposal };
+struct LlmEvent {
+    LlmEventType type = LlmEventType::Status;
+    std::string text, path, content, oldContent, reason;
+    std::vector<std::string> toolCalls, changedFiles;
+};
+class LlmClient {
+public:
+    LlmClient(FileService* files, SandboxRunner* sandbox);
+    ~LlmClient();
+    LlmClient(const LlmClient&) = delete;
+    LlmClient& operator=(const LlmClient&) = delete;
+    bool sendMessage(const std::string& prompt, const std::vector<ChatMessage>& history,
+                     const std::vector<std::string>& attachedFiles,
+                     const std::string& modelAlias, const std::string& thinkLevel,
+                     std::string* error = nullptr);
+    void cancel();
+    int wakeFd() const { return wakePipe_[0]; }
+    std::vector<LlmEvent> drainEvents();
+private:
+    void worker(std::string prompt, std::vector<ChatMessage> history,
+                std::vector<std::string> files, std::string alias, std::string think);
+    void post(LlmEvent event);
+    FileService* files_ = nullptr;
+    SandboxRunner* sandbox_ = nullptr;
+    std::thread thread_;
+    std::atomic<bool> busy_{false}, cancel_{false};
+    mutable std::mutex mutex_;
+    std::deque<LlmEvent> events_;
+    int wakePipe_[2]{-1,-1};
+};
+}
