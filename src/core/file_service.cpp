@@ -3,6 +3,9 @@
 #include <atomic>
 #include <cerrno>
 #include <cstring>
+#include <cctype>
+#include <fnmatch.h>
+#include <sstream>
 #include <fcntl.h>
 #include <fstream>
 #include <sys/stat.h>
@@ -27,6 +30,56 @@ bool badRelative(const std::string& value) {
     if (p.is_absolute() || p.has_root_name()) return true;
     for (const auto& part : p) if (part == "..") return true;
     return false;
+}
+
+struct IgnoreRule {
+    std::string pattern;
+    bool negated = false;
+    bool directoryOnly = false;
+    bool anchored = false;
+};
+void appendIgnoreRules(const std::string& contents, std::vector<IgnoreRule>& rules) {
+    std::istringstream input(contents);
+    std::string line;
+    while (std::getline(input, line)) {
+        while (!line.empty() && std::isspace(static_cast<unsigned char>(line.back()))) line.pop_back();
+        auto first = std::find_if_not(line.begin(), line.end(),
+            [](unsigned char ch) { return std::isspace(ch); });
+        line.erase(line.begin(), first);
+        if (line.empty() || line[0] == '#') continue;
+        IgnoreRule rule;
+        if (line[0] == '!') { rule.negated = true; line.erase(line.begin()); }
+        if (line.empty()) continue;
+        if (line[0] == '/') { rule.anchored = true; line.erase(line.begin()); }
+        if (!line.empty() && line.back() == '/') { rule.directoryOnly = true; line.pop_back(); }
+        if (!line.empty()) { rule.pattern = std::move(line); rules.push_back(std::move(rule)); }
+    }
+}
+bool ignoreRuleMatches(const IgnoreRule& rule, const std::string& relativePath, bool isDirectory) {
+    const bool hasSlash = rule.pattern.find('/') != std::string::npos;
+    fs::path relative(relativePath);
+    std::string prefix;
+    std::vector<std::string> parts;
+    for (const auto& part : relative) parts.push_back(part.string());
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        if (!prefix.empty()) prefix += '/';
+        prefix += parts[i];
+        const bool componentIsDirectory = i + 1 < parts.size() || isDirectory;
+        if (rule.directoryOnly && !componentIsDirectory) continue;
+        if (rule.anchored || hasSlash) {
+            if (::fnmatch(rule.pattern.c_str(), prefix.c_str(), FNM_PATHNAME) == 0) return true;
+        } else if (::fnmatch(rule.pattern.c_str(), parts[i].c_str(), 0) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+bool isIgnoredPath(const std::vector<IgnoreRule>& rules, const std::string& path, bool isDirectory) {
+    bool ignored = false;
+    for (const auto& rule : rules) {
+        if (ignoreRuleMatches(rule, path, isDirectory)) ignored = !rule.negated;
+    }
+    return ignored;
 }
 bool componentsFor(const std::string& raw, std::vector<std::string>& parts) {
     if (badRelative(raw)) return false;
@@ -120,20 +173,53 @@ bool FileService::pathIsAllowed(const std::string& relativePath, bool mustExist,
     if (resolved) *resolved = canonical;
     return true;
 }
-std::vector<std::string> FileService::listFiles(std::string* error) const {
+std::vector<std::string> FileService::listFiles(std::string* error, bool* truncated,
+                                                       std::size_t maxEntries, std::size_t maxDepth) const {
     std::vector<std::string> out;
+    if (truncated) *truncated = false;
     if (root_.empty() || rootFd_ < 0) { setError(error, "Open a project folder first."); return out; }
+
+    std::vector<IgnoreRule> rules;
+    appendIgnoreRules(".git/\\n.syncflow/\\nbuild/\\nnode_modules/\\nvendor/\\ndist/\\ntarget/\\n.cache/\\n.venv/\\nvenv/\\n__pycache__/\\n.idea/\\n.vscode/\\nout/\\ncoverage/\\n*.swp\\n*.tmp\\n*~\\n", rules);
+    std::string ignoreError;
+    if (auto gitIgnore = readFile(".gitignore", &ignoreError)) appendIgnoreRules(*gitIgnore, rules);
+    ignoreError.clear();
+    if (auto syncflowIgnore = readFile(".syncflowignore", &ignoreError)) appendIgnoreRules(*syncflowIgnore, rules);
+    const bool hasNegations = std::any_of(rules.begin(), rules.end(),
+        [](const IgnoreRule& rule) { return rule.negated; });
+
     std::error_code ec;
     fs::recursive_directory_iterator it(root_, fs::directory_options::skip_permission_denied, ec), end;
-    for (; !ec && it != end; it.increment(ec)) {
-        const auto name = it->path().filename().string();
-        if (it->is_directory(ec) && (name == ".git" || name == "build" || name == ".syncflow" || name == "node_modules")) {
-            it.disable_recursion_pending(); continue;
+    std::size_t visited = 0;
+    while (!ec && it != end) {
+        if (visited >= maxEntries) {
+            if (truncated) *truncated = true;
+            break;
         }
-        if (it->is_symlink(ec)) { if (it->is_directory(ec)) it.disable_recursion_pending(); continue; }
-        if (!it->is_regular_file(ec)) continue;
-        auto rel = fs::relative(it->path(), root_, ec);
-        if (!ec && !badRelative(rel.generic_string())) out.push_back(rel.generic_string());
+        ++visited;
+        const bool symlink = it->is_symlink(ec);
+        if (ec) break;
+        if (symlink) {
+            if (it->is_directory(ec)) it.disable_recursion_pending();
+        } else {
+            const bool directory = it->is_directory(ec);
+            if (ec) break;
+            const fs::path relativePath = it->path().lexically_relative(root_);
+            const std::string relative = relativePath.generic_string();
+            const bool ignored = badRelative(relative) || isIgnoredPath(rules, relative, directory);
+            if (directory) {
+                if (ignored && !hasNegations) {
+                    it.disable_recursion_pending();
+                } else if (static_cast<std::size_t>(it.depth()) >= maxDepth) {
+                    it.disable_recursion_pending();
+                    if (!ignored && truncated) *truncated = true;
+                }
+            } else if (!ignored && it->is_regular_file(ec)) {
+                if (ec) break;
+                out.push_back(relative);
+            }
+        }
+        it.increment(ec);
     }
     if (ec) setError(error, "Some project entries could not be listed: " + ec.message());
     std::sort(out.begin(), out.end());
