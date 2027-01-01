@@ -331,6 +331,7 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
             pendingTextOverridePath_.clear();
             status_="Open failed: "+error;
         }
+        canvas_->invalidate_all();
         return;
     }
     pendingTextOverridePath_.clear();
