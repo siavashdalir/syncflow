@@ -24,9 +24,11 @@ bool MainWindow::initialize() {
     XStoreName(display_,window_,"SyncFlow — AI + Sandbox Workspace");
     wmDelete_=XInternAtom(display_,"WM_DELETE_WINDOW",False);XSetWMProtocols(display_,window_,&wmDelete_,1);
     XSelectInput(display_,window_,ExposureMask|StructureNotifyMask|ButtonPressMask|ButtonReleaseMask|PointerMotionMask|KeyPressMask|FocusChangeMask);
-    inputMethod_=XOpenIM(display_,nullptr,nullptr,nullptr);if(inputMethod_)inputContext_=XCreateIC(inputMethod_,XNInputStyle,XIMPreeditNothing|XIMStatusNothing,XNClientWindow,window_,XNFocusWindow,window_,nullptr);
-    XMapWindow(display_,window_);XSetInputFocus(display_,window_,RevertToParent,CurrentTime);
     XSetLocaleModifiers("");
+    inputMethod_=XOpenIM(display_,nullptr,nullptr,nullptr);if(inputMethod_)inputContext_=XCreateIC(inputMethod_,XNInputStyle,XIMPreeditNothing|XIMStatusNothing,XNClientWindow,window_,XNFocusWindow,window_,nullptr);
+    // Let the window manager assign focus after mapping; forcing focus here can
+    // raise BadMatch because the new window is not yet viewable.
+    XMapWindow(display_,window_);
     std::string dbErr;if(!store_.open(databasePath(),&dbErr)){status_="Database error: "+dbErr;}
     std::string root;const char* env=std::getenv("SYNCFLOW_WORKSPACE");if(env&&*env)root=env;else{std::error_code ec;root=fs::current_path(ec).string();if(root.empty())root=std::getenv("HOME")?std::getenv("HOME"):".";}
     std::string e;files_.setWorkspaceRoot(root,&e);fileList_=files_.listFiles();
