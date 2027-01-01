@@ -29,6 +29,7 @@ private:
     void relinkProject(const std::string& oldCanonicalRoot, const std::string& newCanonicalRoot,
                        bool bypassDirtyPrompt = false);
     void saveEditor();
+    void saveEditorState();
     void openFile(const std::string& relativePath, bool textOverride = false, bool bypassDirtyPrompt = false);
     void selectChat(const std::string& groupId, const std::string& chatId);
     void createGroup();
