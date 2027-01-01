@@ -1,0 +1,98 @@
+# SyncFlow
+
+SyncFlow is a native Linux C++ AI workspace that combines the modular RefactorAI workspace concept with a lightweight code editor and an isolated command runner.
+
+**UI platform:** SyncFlow uses the same retained-mode framework as Xlive: C++17, Xlib, Cairo and PangoCairo, with Xlive's `ui::Canvas`, `ui::Widget`, `fw::Cairo`, `fw::InputBox` and semantic theme registry. It does not use Qt, GTK, Electron, a browser, HTML or JavaScript.
+
+The Xlive framework is pinned as a Git submodule at `third_party/xlive`. Its UI source is maintained in [siavashdalir/xlive](https://github.com/siavashdalir/xlive).
+
+## Current implementation
+
+- **Workspace:** a 70% editor area with a 30% right column split into Files, Chat History and Code Mapper. The main vertical splitter and right-column horizontal splitters are resizable. Each right pane has a module selector.
+- **Files:** recursive project file listing, path filtering, per-chat attachment selection, file open and save. The workspace root is selected using `SYNCFLOW_WORKSPACE` (defaults to the current directory).
+- **Chat:** grouped conversations stored in SQLite, message persistence, drafts and attached-file lists. Chat can be displayed as a floating composer, a full-screen conversation or a full-width bottom panel.
+- **Models:** Hydrogen, Carbon, Neon and Argon aliases with Low, Medium, High and Ultra reasoning levels. Model IDs are configuration, not hard-coded assumptions about provider model names.
+- **AI tools:** Gemini `generateContent` integration with `read_file`, `propose_write_file` and `run_command` tools. File writes are proposals; the user must approve a proposal before the project file is changed.
+- **Editor:** native editing, UTF-8 cursor movement, selection, insert/delete, undo/redo, file save, line navigation, bracket matching metadata, syntax coloring, basic folding, and a standalone scanner/index layer.
+- **Scanner languages:** JavaScript/TypeScript, PHP, CSS, HTML/XML/SVG, JSON, Python, C, C++, Markdown and YAML. The scanner recognizes common comments, strings, brackets, basic symbols, HTML embedded scripts/styles, PHP blocks, JSON script elements, Python indentation blocks and C/C++ preprocessor groups. It is a fault-tolerant lexer, not a compiler or full AST implementation.
+- **Sandbox:** bubblewrap is the default command backend. It uses private namespaces, drops Linux capabilities, keeps system directories read-only, disables networking, applies process limits and mounts only the selected project writable at `/workspace`. Commands are argument arrays, never shell-interpolated by the SyncFlow launcher. There is no unsandboxed fallback. An optional Incus backend can be selected for a preconfigured instance.
+
+## Not complete yet
+
+This is a first native milestone, not a full Monaco-equivalent editor or a complete agent platform. Remaining work includes incremental Tree-sitter parsing, robust language-specific folds and semantic scopes, scope-aware autocomplete, full compare/diff mode, richer find/replace and selection editing, configurable shortcut/theme/language JSON editors, group rename/compaction/deletion UX, dynamic arbitrary split-tree management, module import/export, cross-file frontend/backend call-graph mapping, project-folder picker, provider abstraction beyond Gemini, approval UI for command execution, Incus instance lifecycle management, and a permission broker for host Git remote operations.
+
+The native UI has not been compiled in this build environment because the Xlive submodule and Cairo/PangoCairo development headers are not available here. The dependency-independent core and regression tests have been compiled and run separately; see **Validation** below.
+
+## Debian / Ubuntu dependencies
+
+```bash
+sudo ./scripts/install-debian.sh
+```
+
+The script installs the compiler, CMake, Ninja, X11, Cairo, PangoCairo, SQLite, libcurl, json-c, Git and bubblewrap, then initializes the Xlive submodule.
+
+Equivalent apt packages:
+
+```bash
+sudo apt update
+sudo apt install -y build-essential cmake ninja-build pkg-config git \
+  libx11-dev libcairo2-dev libpango1.0-dev libsqlite3-dev \
+  libcurl4-openssl-dev libjson-c-dev bubblewrap
+
+git submodule update --init --recursive
+```
+
+## Build and test
+
+```bash
+cmake --preset linux-release
+cmake --build --preset linux-release --parallel
+ctest --preset linux-release
+```
+
+Run from an X11 session:
+
+```bash
+SYNCFLOW_WORKSPACE="$HOME/src/my-project" ./build/release/syncflow
+```
+
+The Xlive UI currently uses X11. A Wayland-native frontend is not included in this version.
+
+## LLM configuration
+
+Set the API key in the environment. Do not put it in source files or the SQLite database.
+
+```bash
+export GEMINI_API_KEY='your-key'
+export SYNCFLOW_MODEL_HYDROGEN='gemini-2.5-flash'
+export SYNCFLOW_MODEL_CARBON='gemini-2.5-pro'
+export SYNCFLOW_MODEL_NEON='your-supported-model-id'
+export SYNCFLOW_MODEL_ARGON='your-supported-model-id'
+SYNCFLOW_WORKSPACE="$HOME/src/my-project" ./build/release/syncflow
+```
+
+Hydrogen, Carbon, Neon and Argon are workspace aliases from the source design. The first two have default Gemini model IDs; Neon and Argon require explicit model IDs. Provider availability and reasoning configuration depend on the model ID and API account.
+
+## Sandbox configuration
+
+Bubblewrap is the default and fails closed when unavailable or when namespace creation fails. To use an already configured Incus instance instead:
+
+```bash
+export SYNCFLOW_SANDBOX=incus
+export SYNCFLOW_INCUS_INSTANCE=syncflow-agent
+```
+
+The Incus instance must already mount the selected project at `/workspace` and contain the requested tools. SyncFlow does not create, configure or destroy Incus instances yet. Do not expose `/var/lib/incus/unix.socket` or another Incus daemon socket to the LLM process.
+
+## Storage
+
+- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite`
+- Project files: beneath the selected `SYNCFLOW_WORKSPACE` root.
+- API key: process environment only.
+
+## Validation performed for this milestone
+
+- `tests/test_core.cpp` was built directly with the available C++ compiler, SQLite, libcurl and json-c development metadata, then executed successfully.
+- Tests cover embedded PHP/JavaScript/CSS scanning, JSON script context, JavaScript regex braces, Python indentation folds, UTF-8-safe editor operations and undo/redo, project path traversal and symlink escape rejection, atomic file writes, and SQLite group/chat/message/draft persistence.
+- Core translation units passed `g++ -fsyntax-only` with C++17, `-Wall`, `-Wextra` and `-Wpedantic`. The LLM client still emits aggregate-initializer warnings; they are not compile errors.
+- A complete X11/Cairo/PangoCairo desktop build and an interactive X session test remain unverified because this environment lacks the Xlive submodule checkout and Cairo/PangoCairo development headers.

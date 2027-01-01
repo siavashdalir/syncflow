@@ -1,0 +1,3 @@
+[submodule "third_party/xlive"]
+	path = third_party/xlive
+	url = https://github.com/siavashdalir/xlive.git

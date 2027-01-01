@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "linux-debug",
+      "displayName": "Linux Debug (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/debug",
+      "cacheVariables": {"CMAKE_BUILD_TYPE":"Debug", "SYNCFLOW_BUILD_TESTS":"ON"}
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/release",
+      "cacheVariables": {"CMAKE_BUILD_TYPE":"Release", "SYNCFLOW_BUILD_TESTS":"ON"}
+    }
+  ],
+  "buildPresets": [
+    {"name":"linux-debug", "configurePreset":"linux-debug", "jobs":0},
+    {"name":"linux-release", "configurePreset":"linux-release", "jobs":0}
+  ],
+  "testPresets": [
+    {"name":"linux-debug", "configurePreset":"linux-debug", "output":{"outputOnFailure":true}},
+    {"name":"linux-release", "configurePreset":"linux-release", "output":{"outputOnFailure":true}}
+  ]
+}

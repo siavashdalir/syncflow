@@ -1,0 +1,59 @@
+#pragma once
+#include "syncflow/core/chat_store.hpp"
+#include "syncflow/core/file_service.hpp"
+#include "syncflow/core/llm_client.hpp"
+#include "syncflow/core/sandbox.hpp"
+#include "syncflow/editor/editor_document.hpp"
+#include <X11/Xlib.h>
+#include <X11/Xutil.h>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ui { class Canvas; }
+namespace syncflow::ui_native {
+class WorkspaceSurface;
+class MainWindow {
+public:
+    MainWindow();
+    ~MainWindow();
+    int run();
+private:
+    bool initialize();
+    void handleEvent(XEvent& event);
+    void handleLlmEvents();
+    void saveDraft();
+    void sendPrompt();
+    void saveEditor();
+    void openFile(const std::string& relativePath);
+    void selectChat(const std::string& groupId, const std::string& chatId);
+    void createGroup();
+    void createChat(const std::string& groupId);
+    void approveWrite(bool approved);
+    std::string databasePath() const;
+    Display* display_ = nullptr;
+    Window window_ = 0;
+    Atom wmDelete_ = None;
+    XIM inputMethod_ = nullptr;
+    XIC inputContext_ = nullptr;
+    std::unique_ptr<::ui::Canvas> canvas_;
+    WorkspaceSurface* surface_ = nullptr;
+    FileService files_;
+    ChatStore store_;
+    SandboxRunner sandbox_;
+    LlmClient llm_;
+    editor::EditorDocument editor_;
+    std::vector<ChatGroup> groups_;
+    std::string activeGroupId_, activeChatId_, activeFile_, status_;
+    std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
+    std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
+    std::vector<std::string> attachedFiles_, fileList_;
+    bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false;
+    bool draftDirty_ = false;
+    long long draftDeadlineMs_ = 0;
+    int width_ = 1500, height_ = 950;
+    int editorScrollLine_ = 0;
+    int mapperMode_ = 2;
+    friend class WorkspaceSurface;
+};
+}
