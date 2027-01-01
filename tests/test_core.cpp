@@ -123,9 +123,9 @@ int main() {
     // merely stop waiting for the launcher process.
     {
         std::ofstream script(bwrapStub);
-        script << "#!/bin/sh\\n"
-                  "sleep 10\\n"
-                  "printf 'should-not-finish\\n'\\n";
+        script << "#!/bin/sh\n"
+                  "sleep 10\n"
+                  "printf 'should-not-finish\\n'\n";
     }
     assert(::chmod(bwrapStub.c_str(), 0755) == 0);
     assert(::setenv("PATH", temp.c_str(), 1) == 0);
