@@ -553,6 +553,23 @@ Limitations:
 - GitHub Actions run ID `53177150392` passed Configure, Build and Test for schema v10 and project settings UI integration.
 
 
+### 3.22 External file-change protection for normal editor saves — implemented, CI pending
+
+Changes:
+- `src/ui/main_window.part04.inc`
+  - Normal editor saves now call `FileService::writeFileIfUnchanged` against the exact disk content captured when the file was opened.
+  - An external modification blocks silent overwrite and marks the editor as conflicted.
+- `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`
+  - Conflict controls offer **Reload**, **Overwrite** and **Later**.
+  - Overwrite is a separate explicit user action and uses the path-safe atomic FileService writer.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- No automatic three-way merge or inline diff is provided; users choose reload or explicit overwrite.
+- Manual external-editor conflict interaction has not been tested under X11.
+- GitHub Actions run ID `53177504145` is validating the editor conflict UI and save-path changes.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -761,6 +778,16 @@ Verified project persistence and recent-project switching commits:
 - `41fe854afcbe0d11650a237fb90a0ac38e1cf0dc` — document schema v10 project settings in README.
 - `480bbc0f97453d931a1ae1a29fd2e61c3a717171` — document schema v10 project settings architecture.
 - `c89f4c9c17d91b5e74a8adf7076eb1122840e805` — document project settings security constraints.
+
+
+- `95b2049311a06ca7f4b84a933225a1a164c0a658` — add external editor conflict state.
+- `0557d4a9e81eb65ab2d2e4a5b48f473c6d5e2308` — prevent normal editor saves from overwriting external changes.
+- `26c81747e7d0fc4fffc9257c65babb6a97a812dd` — track disk base content on file/project open.
+- `d3a72f7255087c06799278306feffc20c37ef426` — render Reload/Overwrite/Later conflict controls.
+- `c93a68e32661d0ee76bccb1828badbf5d181e33d` — wire explicit editor conflict resolution actions.
+- `11bf4603f6b6615494c47f41186245d533bcf44b` — document editor conflict protection in README.
+- `58d2f27ce6d0864bd97083228cc61dfa3298b677` — document editor conflict handling architecture.
+- `53a728e3b92f60760fd9c63121b6a3a41cbddcc4` — document external-change overwrite protection security.
 
 ## 5. Validation state
 
