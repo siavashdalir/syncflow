@@ -209,6 +209,11 @@ int main() {
     assert(approvals.front().decidedAt == 103);
     assert(store.updateRun(run.id, "completed", 104, "", &error));
     assert(!store.updateRun(run.id, "unknown", 105, "", &error));
+    auto savedRun = store.loadRun(run.id, &error);
+    assert(savedRun && savedRun->status == "completed");
+    assert(savedRun->chatId == chat.id && savedRun->projectId == "project-1");
+    assert(savedRun->finishedAt == 104);
+    assert(!store.loadRun("missing-run", &error));
     store.close();
 
     // Force attachment writes to fail and verify that the parent row changes roll back.
