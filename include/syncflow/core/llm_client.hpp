@@ -21,6 +21,7 @@ struct LlmEvent {
     int commandId = -1;
     int exitCode = -1;
     bool timedOut = false;
+    bool baseExisted = true;
     bool cancelled = false;
     std::string standardOutput, standardError;
     std::vector<std::string> arguments;
