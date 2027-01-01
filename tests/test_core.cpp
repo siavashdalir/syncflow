@@ -333,7 +333,7 @@ int main() {
     AgentRunRecord run;
     run.id = "run-1";
     run.chatId = chat.id;
-    run.projectId = "project-1";
+    run.projectId = "default";
     run.modelAlias = "hydrogen";
     run.startedAt = 100;
     assert(store.createRun(run, &error));
