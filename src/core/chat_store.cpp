@@ -937,6 +937,11 @@ bool ChatStore::saveEditorRecovery(const std::string& filePath, const std::strin
                                     std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     if (filePath.empty()) { if (error) *error = "Editor recovery requires a project-relative file path."; return false; }
+    constexpr std::size_t maxRecoveryBytes = 16 * 1024 * 1024;
+    if (bufferContent.size() > maxRecoveryBytes || baseContent.size() > maxRecoveryBytes) {
+        if (error) *error = "Editor recovery snapshot exceeds the 16 MiB safety limit.";
+        return false;
+    }
     Statement q(db_, "INSERT INTO editor_recovery(project_id,file_path,buffer_content,base_content,base_existed,updated_at) "
                      "VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET "
                      "file_path=excluded.file_path,buffer_content=excluded.buffer_content,"
