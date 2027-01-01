@@ -533,6 +533,26 @@ Limitations:
 - GitHub Actions run ID `53176739399` passed Configure, Build and Test for schema v9, legacy editor-location migration and project isolation.
 
 
+### 3.21 Project-specific model and thinking preferences — implemented, CI pending
+
+Changes:
+- `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Schema v10 adds `project_settings` keyed by project ID.
+  - Persists validated model alias and thinking level; supported values match the UI's model and thinking cycles.
+  - Project relinking preserves settings; deleting an empty duplicate destination checks that it has no project settings or editor location.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part03.inc`, `src/ui/main_window.part04.inc`
+  - Loads per-project preferences on startup and project switch.
+  - Saves immediately when the global bar cycles model or thinking level.
+  - Projects without settings start with `hydrogen / medium`.
+- `tests/test_core.cpp`
+  - Tests project settings isolation, persistence across switching, and preservation through relinking.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- Preferences are limited to model alias and thinking level; there is no dedicated project settings page or project-specific system prompt/context yet.
+- GitHub Actions run ID `53177150392` is validating schema v10 and project settings UI integration.
+
+
 ## 4. Commits created in this batch
 
 Verified project persistence and recent-project switching commits:
@@ -718,6 +738,30 @@ Verified project persistence and recent-project switching commits:
 - `cbdf5d80bf3a4fd7319f2ecb6f7cf2b1272121c0` — handle legacy editor-state table detection errors.
 - `75c0f47a4a4d5d651df434b9647feae55b156d3e` — record schema v9 editor state CI success.
 
+
+- `0562b872458ff4b19e32e8f44f9d9e0cd40e286b` — add project editor state record.
+- `3e50ad57f4dea43659f8fefc640ab3e948052988` — expose project editor state persistence APIs.
+- `b3df8bb386dec08e9cde85d824d333b6059c16bc` — create project editor state and migrate legacy location.
+- `6ea88d35c04dc67f992375178cf038aec4e41e50` — declare MainWindow editor-state persistence.
+- `1be4edffbf25e970b00c26e1070c6a1e6e69781f` — persist editor path/caret/scroll on save/navigation.
+- `d594daba92ec7a58a51a85260ed2c3f7a414f47f` — persist editor state on switch and close.
+- `d67805ace685afdce7611ae67c54f9abd82b7b99` — persist editor state after discard-close.
+- `d56eacfa8848bdf97e597fcd7b4822228a825e66` — restore editor location on project switch.
+- `4357ba44e6e7fb1d49d8002793f6897e2b107fae` — test v9 editor-state isolation and legacy migration.
+- `cbdf5d80bf3a4fd7319f2ecb6f7cf2b1272121c0` — handle legacy editor-state schema detection errors.
+- `fa2f76bb3c18155251208dd709bcc00985dbe1dd` — add project settings record.
+- `375f2a54f688165c9ff670fe782624b33a3bb02b` — expose project settings persistence API.
+- `7a61cc8356e9ff06658697ceaba798c858662f42` — add schema v10 project settings table and API.
+- `8121dd4829e1bfa1af984240aa661700bc209bb8` — include settings validation set.
+- `e33f79f77cf96bcacb4a368b7429fa129554243a` — test project-specific model/thinking settings.
+- `d786084f384fb05afbc3aefa93e19295b378115c` — declare MainWindow project settings persistence helper.
+- `1e8efe82c1ad0efdfc730772685727494731e91e` — load and save project model preferences.
+- `f4fa30cd66084776c61dbd98bef21f3375827b37` — persist global-bar model/thinking changes.
+- `d33a9e5e9f262938794834e44e6c1d5516c737c0` — include project settings/editor state in empty destination relink checks.
+- `41fe854afcbe0d11650a237fb90a0ac38e1cf0dc` — document schema v10 project settings in README.
+- `480bbc0f97453d931a1ae1a29fd2e61c3a717171` — document schema v10 project settings architecture.
+- `c89f4c9c17d91b5e74a8adf7076eb1122840e805` — document project settings security constraints.
+
 ## 5. Validation state
 
 **Verified by CI:** schema v5-v8 migrations; project isolation; bounded file discovery/read; editor dirty-state and crash recovery; durable write proposals; stale-base compare-before-write; graphical directory browser; project trust defaults and LLM tool gating; database and UI project relinking Build/Test.
@@ -774,7 +818,7 @@ Verified project persistence and recent-project switching commits:
 
 ### Phase 1 — main UI and project experience
 
-1. Recent-project dropdown, graphical folder browser, trust/revocation, workspace relinking and compact project overview are implemented; finish project-scoped app settings, task/context and multi-file editor state.
+1. Recent-project dropdown, graphical folder browser, trust/revocation, workspace relinking and compact project overview are implemented; finish project-specific system prompts, app preferences, task/context and multi-file editor state.
 2. Navigation rail and redesigned top/status bars.
 3. Recursive split-tree layout with persistence.
 4. Functional editor/module pane controls.
