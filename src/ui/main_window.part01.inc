@@ -125,7 +125,7 @@
             }
             return;
         }
-        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty())){
+        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty()||owner_->editorRecoveryConflict_)){
             if(owner_->llmBusy_&&x>width_-240&&x<width_-160){
                 owner_->llm_.cancel();
                 owner_->status_="Cancelling model request and active sandbox command…";
@@ -134,6 +134,15 @@
                      !owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
                 const std::string path=owner_->pendingTextOverridePath_;
                 owner_->openFile(path,true);
+            }else if(owner_->editorRecoveryConflict_&&!owner_->hasPendingCommand_&&!owner_->hasPendingWrite_&&!owner_->llmBusy_&&
+                     owner_->pendingTextOverridePath_.empty()&&x>width_-150&&x<width_-8){
+                std::string clearError;
+                if(owner_->store_.clearEditorRecovery(&clearError)){
+                    owner_->editorRecoveryPath_.clear();
+                    owner_->editorRecoveryConflict_=false;
+                    owner_->status_="Stale editor recovery snapshot discarded.";
+                }else owner_->status_="Could not discard recovery snapshot: "+clearError;
+                owner_->canvas_->invalidate_all();
             }else if(x>width_-150&&x<width_-80){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(true);
                 else if(owner_->hasPendingWrite_)owner_->approveWrite(true);
