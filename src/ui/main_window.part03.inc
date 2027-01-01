@@ -145,7 +145,7 @@
         if (count == 0 && browseError_.empty())
             drawRaw(c, x + 18, listY + 18, "No subfolders", 9.0, t.text_muted);
         if (!browseError_.empty())
-            c.text_ellipsized_raw(x + 18, footerY - 18, w - 36, 16, browseError_, 8.5, t.status_error);
+            c.text_ellipsized_raw(x + 18, footerY - 18, w - 36, 16, browseError_, 8.5, t.text_muted);
         else if (count > visibleRows)
             drawRaw(c, x + 18, footerY - 18,
                     "Scroll to view " + std::to_string(count) + " folders", 8.0, t.text_muted);
