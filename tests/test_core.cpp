@@ -641,6 +641,9 @@ int main() {
     assert(alphaRecovery && alphaRecovery->filePath == "src/main.cpp");
     assert(projectStore.clearEditorRecovery(&error));
     assert(!projectStore.loadEditorRecovery(&error));
+    const std::string oversizedRecovery(16 * 1024 * 1024 + 1, 'x');
+    assert(!projectStore.saveEditorRecovery("large.txt", oversizedRecovery, "", true, &error));
+    assert(error.find("16 MiB") != std::string::npos);
     assert(projectStore.loadRunEvents("run-alpha", &error).size() == 1);
     assert(projectStore.loadCommandApprovals("run-alpha", &error).size() == 1);
     projectStore.close();
