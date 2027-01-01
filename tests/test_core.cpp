@@ -75,6 +75,11 @@ int main() {
     assert(doc.text().find("// start") == 0);
     doc.markSaved();
     assert(!doc.isDirty());
+    const auto savedRevision = doc.stateId();
+    doc.markDirty();
+    assert(doc.isDirty());
+    doc.markSaved();
+    assert(!doc.isDirty() && doc.stateId() == savedRevision);
     doc.undo();
     assert(doc.isDirty());
     doc.redo();
