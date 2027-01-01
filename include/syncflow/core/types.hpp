@@ -35,6 +35,36 @@ struct LlmSettings {
     std::string thinkLevel = "medium";
     std::string apiKeyEnvironment = "GEMINI_API_KEY";
 };
+struct AgentRunRecord {
+    std::string id;
+    std::string chatId;
+    std::string projectId;
+    std::string modelAlias;
+    std::string status = "queued";
+    std::int64_t startedAt = 0;
+    std::int64_t finishedAt = 0;
+    std::string error;
+};
+struct RunEventRecord {
+    std::int64_t id = 0;
+    std::string runId;
+    std::int64_t sequence = 0;
+    std::string eventType;
+    std::string payload;
+    std::int64_t createdAt = 0;
+};
+struct CommandApprovalRecord {
+    std::string id;
+    std::string runId;
+    int commandId = -1;
+    std::string program;
+    std::string argumentsJson = "[]";
+    std::string workingDirectory;
+    std::string sandboxProfile;
+    std::string decision = "pending";
+    std::int64_t requestedAt = 0;
+    std::int64_t decidedAt = 0;
+};
 struct FileSnapshot {
     std::string relativePath;
     std::string content;
