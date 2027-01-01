@@ -90,6 +90,37 @@
         c.text_ellipsized_raw(x+14,line-12,w-28,14,backend=="bubblewrap"?"Policy: private namespaces; network disabled; project writable at /workspace; system directories read-only.":"Policy: preconfigured Incus instance; verify instance profile, mounts and network policy.",8.5,t.text_secondary);
         drawRaw(c,x+14,y+h-14,"Use Allow / Deny in the bottom status bar. No command runs before Allow.",9.0,t.accent,true);
     }
+    void refreshProjectDirectories() {
+        browseDirectories_.clear();
+        browseError_.clear();
+        std::error_code ec;
+        browsePath_ = fs::canonical(browsePath_, ec);
+        if (ec || browsePath_.empty() || !fs::is_directory(browsePath_, ec) || ec) {
+            browseError_ = "Cannot open directory: " + (ec ? ec.message() : browsePath_.string());
+            return;
+        }
+        fs::directory_iterator it(browsePath_, fs::directory_options::skip_permission_denied, ec), end;
+        if (ec) {
+            browseError_ = "Cannot list directory: " + ec.message();
+            return;
+        }
+        for (; it != end && browseDirectories_.size() < 2048; it.increment(ec)) {
+            if (ec) { browseError_ = "Directory listing stopped: " + ec.message(); break; }
+            std::error_code entryError;
+            const auto status = it->symlink_status(entryError);
+            if (entryError || fs::is_symlink(status) || !fs::is_directory(status)) continue;
+            browseDirectories_.push_back(it->path());
+        }
+        std::sort(browseDirectories_.begin(), browseDirectories_.end(),
+            [](const fs::path& a, const fs::path& b) {
+                std::string left = a.filename().string(), right = b.filename().string();
+                std::transform(left.begin(), left.end(), left.begin(), [](unsigned char ch){ return (char)std::tolower(ch); });
+                std::transform(right.begin(), right.end(), right.begin(), [](unsigned char ch){ return (char)std::tolower(ch); });
+                return left < right;
+            });
+        browseScroll_ = std::min(browseScroll_, std::max(0, (int)browseDirectories_.size() - 1));
+    }
+
     void drawWriteProposalReview(fw::Cairo& c) {
         if (!owner_->hasPendingWrite_ || owner_->pendingWriteQueue_.empty()) return;
         const auto& t = theme::active_tokens();
@@ -215,5 +246,9 @@
     std::string moduleTop_="fileSelector",moduleMiddle_="chatHistory",moduleBottom_="codeMapper";
     int fileScroll_=0,historyScroll_=0;
     int floatX_=-1,floatY_=-1,dragOffsetX_=0,dragOffsetY_=0;
-    bool projectMenuOpen_ = false, projectPathEntryOpen_ = false;
+    bool projectMenuOpen_ = false, projectPathEntryOpen_ = false, directoryBrowserOpen_ = false;
     std::vector<std::pair<std::string,std::string>> projectMenuItems_;
+    fs::path browsePath_;
+    std::vector<fs::path> browseDirectories_;
+    std::string browseError_;
+    int browseScroll_ = 0;
