@@ -80,7 +80,7 @@
 
     void click(int x, int y) {
         if (!owner_) return;
-        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_)){
+        if(y>=height_-18&&(owner_->hasPendingWrite_||owner_->hasPendingCommand_||owner_->llmBusy_||!owner_->pendingTextOverridePath_.empty())){
             if(owner_->llmBusy_&&x>width_-240&&x<width_-160){
                 owner_->llm_.cancel();
                 owner_->status_="Cancelling model request and active sandbox command…";
@@ -88,6 +88,10 @@
             }else if(x>width_-150&&x<width_-80){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(true);
                 else if(owner_->hasPendingWrite_)owner_->approveWrite(true);
+                else if(!owner_->pendingTextOverridePath_.empty()){
+                    const std::string path=owner_->pendingTextOverridePath_;
+                    owner_->openFile(path,true);
+                }
             }else if(x>width_-78){
                 if(owner_->hasPendingCommand_)owner_->approveCommand(false);
                 else if(owner_->hasPendingWrite_)owner_->approveWrite(false);
