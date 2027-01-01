@@ -134,7 +134,7 @@
         drawButton(c, {x + w - 92, y + 7, 80, 24}, "Up");
         c.text_ellipsized_raw(x + 12, y + 39, w - 24, 18, browsePath_.string(),
                               9.0, t.text_secondary);
-        c.fill_rect(x + 7, listY - 4, w - 14, footerY - listY, t.surface_panel);
+        c.fill_rect(x + 7, listY - 4, w - 14, footerY - listY, t.surface_base);
         const int count = (int)browseDirectories_.size();
         for (int row = 0; row < visibleRows && browseScroll_ + row < count; ++row) {
             const auto& directory = browseDirectories_[(std::size_t)(browseScroll_ + row)];
