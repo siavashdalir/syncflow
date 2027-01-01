@@ -54,6 +54,7 @@ private:
     std::string pendingRunId_, pendingApprovalId_;
     std::int64_t runEventSequence_ = 0;
     std::vector<std::string> pendingCommandArgs_;
+    CommandClassification pendingCommandClassification_;
     std::vector<std::string> attachedFiles_, fileList_;
     bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false;
