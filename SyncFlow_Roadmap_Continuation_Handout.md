@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `2120a9cadba1c46c07ce4dd64fd59d88aaa5bf5e`
+**Latest repository head inspected:** `234794e6d21c03504ed55e8e0b6dd590afac1b7c`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `2120a9cadba1c46c07ce4dd64fd59d88aaa5bf5e`.
+- Latest commit at handoff: `234794e6d21c03504ed55e8e0b6dd590afac1b7c`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -254,6 +254,30 @@ Limitations:
 - Startup recovery and single-instance locking have not yet completed CI validation.
 
 
+
+### 3.9 Bounded project discovery and ignore rules — implemented, validation pending
+
+Changes:
+- `include/syncflow/core/file_service.hpp`, `src/core/file_service.cpp`
+  - Added configurable entry-count and depth bounds to `listFiles()`; defaults are 10,000 visited entries and 32 directory levels.
+  - Added common generated/dependency exclusions (`.git`, `.syncflow`, build outputs, dependency directories, caches, virtual environments and editor metadata).
+  - Reads root `.gitignore` and `.syncflowignore` through descriptor-anchored `readFile()`, supports comments, negation, directory-only rules and simple glob patterns.
+  - Honors negation rules without unnecessarily traversing unrelated ignored directories; hard-excludes `.git` and `.syncflow`.
+  - Returns a truncation indicator when entry/depth bounds are reached.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part04.inc`
+  - Uses bounded discovery for startup, file open and save refreshes.
+  - Reports truncated discovery in the status bar and directs users to `.syncflowignore`.
+- `tests/test_core.cpp`
+  - Added coverage for default ignore directories, root `.gitignore` negation, `.syncflowignore`, entry limits and depth limits.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- Ignore files are currently read only from the project root; nested `.gitignore` files and the full Git ignore grammar (escaped comments/spaces, advanced glob semantics) are not implemented.
+- Discovery still uses filesystem directory iteration rather than descriptor-anchored traversal; it is not an authorization boundary.
+- File contents are not yet bounded by size/binary policy, and discovery is still eager rather than lazy.
+- This milestone has not yet completed CI validation.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -399,19 +423,31 @@ All commits are on `main`:
 | `ae80747d9ff93d50fcd68a6e5ac08e20fed06c8c` | Fix embedded-NUL path validation character literal |
 | `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2` | Keep regression assertions enabled in Release test builds |
 | `2120a9cadba1c46c07ce4dd64fd59d88aaa5bf5e` | Record successful CI validation of startup recovery and Release test assertions |
+| `d72a6378a7bda58d31dc2cab5765e2fff8524172` | Add bounded project file listing controls |
+| `406a272b2f98013b13b148b2567b64d7189842a2` | Fix line break in bounded file listing declaration |
+| `1fba79039f0e9af3e6bd6e0f55069b95804560c0` | Bound project discovery and honor root ignore rules |
+| `3b14e3f69229a1347cd6fd58a25dbb633c995938` | Correct default ignore patterns and hard-exclude repository metadata |
+| `02dfc6f3cbce52e23e05e6865fd08e4a0730ca75` | Track bounded file listing state in the workspace UI |
+| `288f390204f9c6791b4300b0353667cd573f6478` | Integrate bounded file listing and truncation feedback in workspace UI |
+| `3326e323fd10fc4bd1d0591a81b151961b402c9a` | Use bounded file refresh after editor saves and file opens |
+| `6ed2d83de3f12120a751663f71b760650a78b864` | Test bounded project discovery and configurable ignore rules |
+| `af35bb91f88b82cd5de3b24fecb54ce1ed30879e` | Fix newline escapes in ignore-rule test fixtures |
+| `13cc514ed3b039e10fd24f4cbe79a9a835b5acef` | Prune ignored directories without possible negated descendants |
+| `752e853a2a2aa4fbd9a52fe090e9bd67d4492ed9` | Align ignore matching with root-relative Git ignore slash semantics |
+| `e2ce6888bd80c3f01041ac5676f8303bd5781503` | Document bounded file discovery and project ignore rules |
+| `b64166f509e816390d187ca8ca4dbe36a0a7ceb7` | Document bounded file discovery and ignore rules |
+| `27ee64e6b813e525204ff30be7f8968273814009` | Document bounded but path-based file discovery limitation |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: startup recovery and the full regression suite CI-validated.**
+**Current batch: previous startup-recovery baseline passed; bounded discovery pending.**
 
-- GitHub Actions run #166 / ID `53167867869` failed during Build for commit `723331986c9fafbc2c87f3f9504b4c2b9818e957`. The concrete missing member declaration was fixed. The build also exposed and led to correction of a multi-character NUL literal in FileService.
-- `tests/test_core.cpp` now undefines `NDEBUG` before including `<cassert>`, so Release CI actually executes assertions and the operations inside them.
-- GitHub Actions run #174 / ID `53167998188` passed Configure, Build and Test for commit `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`. This includes startup recovery, exclusive database instance locking, recovery idempotence tests, the FileService NUL-literal fix and enabled Release assertions, in addition to the previously validated sandbox, approval and execution-result work.
-- README/handout documentation-only updates followed in commit `2120a9cadba1c46c07ce4dd64fd59d88aaa5bf5e`.
-- No local build/test was run. CI evidence is for the exact code head `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`.
+- GitHub Actions run #174 / ID `53167998188` passed Configure, Build and Test for commit `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`, covering startup recovery, exclusive database instance locking, recovery idempotence, FileService NUL handling and active Release assertions.
+- Bounded file discovery, root ignore parsing, UI truncation feedback and the new ignore-rule tests were committed after that green CI head.
+- Workflow lookup for the latest code head `234794e6d21c03504ed55e8e0b6dd590afac1b7c` returned no run. No local build/test was run. These latest changes remain unverified.
 
-Continue implementation in parallel; the last full CI run is green. Prioritize bounded/ignored file discovery, project-scoped persistence, editor dirty-state/recovery, proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime, `openat2` compatibility and the opened-directory relocation race.
+Run the full CMake build and CTest suite against the latest `main` head when available. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize bounded discovery compile/tests, bounded file reads/binary policy, nested ignore semantics, lazy tree loading, project-scoped persistence, editor dirty-state/recovery, proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -451,10 +487,10 @@ Continue implementation in parallel; the last full CI run is green. Prioritize b
    - User-facing cancellation of active command processes.
    - Propagate cancellation to process groups and Incus.
    - Queued/running/cancelled/failed/completed states.
-9. **Bounded file reads and discovery (VERIFY-007 / BUG-020)**
-   - File-size/binary policy and explicit text override.
-   - `.gitignore` and configurable ignore rules.
-   - Lazy tree loading and traversal/file-count bounds.
+9. **Bounded file reads and discovery (VERIFY-007 / BUG-020, partial)**
+   - Bounded file reads, binary policy and explicit text override.
+   - Nested `.gitignore` support and full Git ignore semantics.
+   - Lazy tree loading; entry/depth bounds and root ignore rules are implemented.
 
 **Phase 0 exit criteria remain unmet.** The command gate and descriptor-anchored file operations are significant partial implementations, but project ownership, editor protection, proposal review, process safety, policy completeness and validation remain open.
 
