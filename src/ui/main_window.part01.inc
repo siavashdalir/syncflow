@@ -140,6 +140,10 @@
                 if(owner_->store_.clearEditorRecovery(&clearError)){
                     owner_->editorRecoveryPath_.clear();
                     owner_->editorRecoveryConflict_=false;
+                    if(owner_->editor_.isDirty()&&!owner_->activeFile_.empty()){
+                        owner_->editorRecoveryPending_=true;
+                        owner_->editorRecoveryDeadlineMs_=(long long)anim::now_ms()+700;
+                    }
                     owner_->status_="Stale editor recovery snapshot discarded.";
                 }else owner_->status_="Could not discard recovery snapshot: "+clearError;
                 owner_->canvas_->invalidate_all();
