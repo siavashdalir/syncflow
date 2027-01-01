@@ -90,6 +90,7 @@ The Incus instance must already mount the selected project at `/workspace` and c
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root. The global-bar project label opens a recent-project dropdown with **Enter path** and **Browse folders** actions; `SYNCFLOW_WORKSPACE` remains available for startup selection.
 - Project overview: the recent-project dropdown shows the active root, chat count, project-entry count and whether agent tools are enabled.
 - Project relinking: if a recent project root no longer exists, choose its moved folder through the directory browser; project identity and trust are preserved, and a populated destination project is never merged.
+- Editor conflict protection: normal saves compare the current disk file with the content captured on open; external changes block silent overwrite and offer Reload, explicit Overwrite or Later.
 - Project trust: newly registered project roots start untrusted; chat remains available, but LLM file and command tools stay disabled until the user explicitly trusts the project; trust can be revoked from the recent-project menu. Previously registered legacy project roots migrate as trusted for compatibility; the first root assigned to the empty default placeholder and all newly registered roots start untrusted.
 - Editor recovery: dirty editor buffers are debounced into project-scoped SQLite snapshots; startup restores a snapshot only when the on-disk base still matches, and retains conflicting snapshots until explicitly discarded.
 - API key: process environment only.
