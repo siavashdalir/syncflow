@@ -754,6 +754,8 @@ int main() {
     std::string emptyDestinationId;
     assert(projectStore.ensureProject("/workspace/project-alpha-destination", &emptyDestinationId, &error));
     assert(!projectStore.activeProjectTrusted());
+    ProjectSettings defaultDestinationSettings;
+    assert(projectStore.saveProjectSettings(defaultDestinationSettings, &error));
     assert(projectStore.relinkProject("/workspace/project-alpha-moved", "/workspace/project-alpha-destination", &error));
     assert(projectStore.ensureProject("/workspace/project-alpha-destination", &movedProjectId, &error));
     assert(movedProjectId == alphaProject);
@@ -764,6 +766,13 @@ int main() {
     loadedAlphaSettings = projectStore.loadProjectSettings(&error);
     assert(loadedAlphaSettings && loadedAlphaSettings->modelAlias == "carbon");
     assert(!projectStore.relinkProject("/workspace/project-alpha-destination", "/workspace/project-beta", &error));
+    std::string customDestinationId;
+    assert(projectStore.ensureProject("/workspace/project-custom-settings", &customDestinationId, &error));
+    ProjectSettings customDestinationSettings;
+    customDestinationSettings.modelAlias = "carbon";
+    customDestinationSettings.thinkLevel = "high";
+    assert(projectStore.saveProjectSettings(customDestinationSettings, &error));
+    assert(!projectStore.relinkProject("/workspace/project-alpha-destination", "/workspace/project-custom-settings", &error));
     WriteProposalRecord interruptedProposal;
     interruptedProposal.id = "proposal-interrupted";
     interruptedProposal.runId = "run-alpha";
