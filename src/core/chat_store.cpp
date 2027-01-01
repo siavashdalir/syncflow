@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iomanip>
 #include <sstream>
+#include <set>
 
 namespace syncflow {
 namespace {
