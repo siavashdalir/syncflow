@@ -528,11 +528,24 @@ bool ChatStore::appendMessage(const std::string& chatId, const ChatMessage& mess
 bool ChatStore::createRun(const AgentRunRecord& run, std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
     if (run.id.empty()) { if (error) *error = "Run ID must not be empty."; return false; }
+    const std::string projectId = run.projectId.empty() ? activeProjectId_ : run.projectId;
+    if (projectId != activeProjectId_) {
+        if (error) *error = "Cannot create a run for a different project.";
+        return false;
+    }
+    if (!run.chatId.empty()) {
+        Statement owner(db_, "SELECT 1 FROM chats WHERE id=? AND project_id=?");
+        if (!owner.ok() || !owner.text(1, run.chatId) || !owner.text(2, activeProjectId_) ||
+            sqlite3_step(owner.p) != SQLITE_ROW) {
+            if (error) *error = "Run chat does not belong to the active project.";
+            return false;
+        }
+    }
     Statement q(db_, "INSERT INTO agent_runs(id,chat_id,project_id,model_alias,status,started_at,finished_at,error) "
                      "VALUES(?,?,?,?,?,?,?,?)");
     if (!q.ok() || !q.text(1, run.id) ||
         (run.chatId.empty() ? sqlite3_bind_null(q.p, 2) : !q.text(2, run.chatId)) ||
-        !q.text(3, run.projectId) || !q.text(4, run.modelAlias) || !q.text(5, run.status) ||
+        !q.text(3, projectId) || !q.text(4, run.modelAlias) || !q.text(5, run.status) ||
         sqlite3_bind_int64(q.p, 6, run.startedAt ? run.startedAt : now()) != SQLITE_OK ||
         (run.finishedAt ? sqlite3_bind_int64(q.p, 7, run.finishedAt) : sqlite3_bind_null(q.p, 7)) != SQLITE_OK ||
         !q.text(8, run.error) || sqlite3_step(q.p) != SQLITE_DONE) {
@@ -551,13 +564,13 @@ bool ChatStore::updateRun(const std::string& runId, const std::string& status,
     }
     const bool terminal = status == "completed" || status == "failed" || status == "cancelled";
     const std::int64_t completionTime = terminal ? (finishedAt ? finishedAt : now()) : 0;
-    Statement q(db_, "UPDATE agent_runs SET status=?,finished_at=?,error=? WHERE id=? AND "
+    Statement q(db_, "UPDATE agent_runs SET status=?,finished_at=?,error=? WHERE id=? AND project_id=? AND "
                      "(status=? OR (status='queued' AND ? IN ('running','failed','cancelled')) OR "
                      "(status='running' AND ? IN ('completed','failed','cancelled')))");
     if (!q.ok() || !q.text(1, status) ||
         (completionTime ? sqlite3_bind_int64(q.p, 2, completionTime) : sqlite3_bind_null(q.p, 2)) != SQLITE_OK ||
-        !q.text(3, errorText) || !q.text(4, runId) || !q.text(5, status) ||
-        !q.text(6, status) || !q.text(7, status) || sqlite3_step(q.p) != SQLITE_DONE) {
+        !q.text(3, errorText) || !q.text(4, runId) || !q.text(5, activeProjectId_) || !q.text(6, status) ||
+        !q.text(7, status) || !q.text(8, status) || sqlite3_step(q.p) != SQLITE_DONE) {
         err(error, db_, "Update agent run failed: "); return false;
     }
     if (sqlite3_changes(db_) != 1) {
@@ -570,8 +583,8 @@ std::optional<AgentRunRecord> ChatStore::loadRun(const std::string& runId,
                                                            std::string* error) const {
     if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
     Statement q(db_, "SELECT id,chat_id,project_id,model_alias,status,started_at,finished_at,error "
-                     "FROM agent_runs WHERE id=?");
-    if (!q.ok() || !q.text(1, runId)) {
+                     "FROM agent_runs WHERE id=? AND project_id=?");
+    if (!q.ok() || !q.text(1, runId) || !q.text(2, activeProjectId_)) {
         err(error, db_, "Load agent run failed: "); return std::nullopt;
     }
     const int rc = sqlite3_step(q.p);
@@ -596,6 +609,14 @@ bool ChatStore::appendRunEvent(const RunEventRecord& event, std::string* error) 
     }
     Transaction transaction(db_);
     if (!transaction.active) { err(error, db_, "Append run event transaction failed: "); return false; }
+    {
+        Statement owner(db_, "SELECT 1 FROM agent_runs WHERE id=? AND project_id=?");
+        if (!owner.ok() || !owner.text(1, event.runId) || !owner.text(2, activeProjectId_) ||
+            sqlite3_step(owner.p) != SQLITE_ROW) {
+            if (error) *error = "Run does not belong to the active project.";
+            return false;
+        }
+    }
     std::int64_t expectedSequence = 0;
     {
         Statement last(db_, "SELECT COALESCE(MAX(sequence),-1) FROM run_events WHERE run_id=?");
@@ -624,8 +645,8 @@ std::vector<RunEventRecord> ChatStore::loadRunEvents(const std::string& runId,
     std::vector<RunEventRecord> events;
     if (!db_) { if (error) *error = "Database is not open."; return events; }
     Statement q(db_, "SELECT id,run_id,sequence,event_type,payload,created_at "
-                     "FROM run_events WHERE run_id=? ORDER BY sequence");
-    if (!q.ok() || !q.text(1, runId)) { err(error, db_, "Load run events failed: "); return events; }
+                     "FROM run_events e JOIN agent_runs r ON r.id=e.run_id WHERE e.run_id=? AND r.project_id=? ORDER BY e.sequence");
+    if (!q.ok() || !q.text(1, runId) || !q.text(2, activeProjectId_)) { err(error, db_, "Load run events failed: "); return events; }
     int rc;
     while ((rc = sqlite3_step(q.p)) == SQLITE_ROW) {
         RunEventRecord event;
