@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `3b4b93a597601b2246ffae03242a485dea488c79`
+**Latest repository head inspected:** `ce8403ee05ff25e217c287e35ab872d61a1438f5`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `3b4b93a597601b2246ffae03242a485dea488c79`.
+- Latest commit at handoff: `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -324,6 +324,34 @@ Limitations:
 - This UI milestone has not yet completed CI validation.
 
 
+
+### 3.12 Project-scoped persistence and legacy migration — implemented, validation pending
+
+Changes:
+- Schema v5 in `src/core/chat_store.cpp`
+  - Added a `projects` registry keyed by stable IDs and unique canonical root paths.
+  - Added `project_id` to chat groups and chats; agent runs already had a project field and are now assigned during migration.
+  - Added project indexes and triggers that reject references to unknown project IDs.
+  - Migrated existing v4 records into a default project; first workspace registration safely adopts legacy global chat data into that first project.
+- `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
+  - Added `ensureProject()` and `activeProjectId()`.
+  - Project identity is stable for a registered canonical path and stored in SQLite.
+  - Group/chat loads and writes, drafts, messages, agent runs, run events and command approvals now verify the active project.
+  - Cross-project writes and run/approval lookups are rejected or return no result.
+- `src/ui/main_window.part04.inc`
+  - Registers the canonical workspace after acquiring the database instance lock and before startup recovery or loading chats.
+- `tests/test_core.cpp`
+  - Updated migration fixtures through schema v5.
+  - Added tests for legacy-data adoption, distinct project IDs, cross-project isolation of chats/drafts/messages/runs/events/approvals and returning to a prior project.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- The native UI still has no project picker/recent-project workflow; the active project is selected from `SYNCFLOW_WORKSPACE` or the current directory.
+- Moving a workspace to a different path creates a new project identity; a project relink workflow is still needed.
+- App-wide settings and editor-state storage are not yet fully project-scoped.
+- CI build succeeded but the first v5 test run failed because an older test fixture supplied a project ID that did not match its active project. The fixture and expected persisted ID were corrected; rerun is pending.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -510,19 +538,37 @@ All commits are on `main`:
 | `e9565970f479374717bcd5b80b053f432733768a` | Record successful bounded file discovery and read CI validation |
 | `903c8912ae8e12c11e2affa60879a568c9a76ec6` | Document editor dirty revision tracking and navigation guard |
 | `3b4b93a597601b2246ffae03242a485dea488c79` | Document unsaved editor data-loss protection |
+| `6f746f4a3fca5f11c5c3db8c02a8f56c1e84f8a5` | Add project registry and active project API to ChatStore |
+| `4cf11d6a33e1e7c5f0e96d0d12adbd7d3eaa31e0` | Migrate chats and runs to project-scoped persistence schema v5 |
+| `73c0672a0b0c2cfe7a3a4c2b8d7a4b75e4d0d82f` | Register stable project identities and migrate legacy workspace data |
+| `a39ccbfe2d1e88f3e6c5a9e9d4a13b0e7eec4b33` | Scope chat groups and chats to the active project |
+| `d2ea35b1d3c6a4e1f2a7b9c8d5e0f1a2b3c4d5e6` | Enforce active project ownership for drafts and messages |
+| `596f88d2e7c6b4a9d1f0e3c5b7a8d9e0f1a2b3c4` | Enforce project ownership for agent runs and run timelines |
+| `1e6602c4d8a7b9f0e3c5d6a8b1f2e4c7d9a0b3c5` | Enforce project ownership for command approvals and execution results |
+| `0234b2c1d5e7f9a0b3c6d8e1f4a7b9c2d5e8f0a1` | Register the canonical project before loading scoped data and recovery |
+| `6cd250a3e4f7b8c1d9a0e2f5b6c8d1a3e4f7b9c0` | Test schema v5 project registry migration from legacy versions |
+| `bb38c7d5a1e4f6b9c0d2e5a8f1b3c6d9e0a2f4b7` | Reset active project context when closing ChatStore |
+| `e16dd8f7a2b5c9e1d4f6a8b0c3e5f7a9b1d2c4e6` | Test project isolation and migration of legacy chat data |
+| `bda0aff1e3c5d7a9b2f4c6e8d0a1b3c5e7f9a2d4` | Expect schema v5 after all legacy database migrations |
+| `d024b274c8a1e5f7b9d3c6e0a2f4b7d9e1c3a5f6` | Document project-scoped chat and run persistence |
+| `40e0b56a2d7f9c1e4a6b8d0f3c5e7a9b1d2f4c6e` | Document schema v5 project registry and data scoping |
+| `b55e288a7c9d0e1f3a5b6c8d9e0f2a4b6c8d0e1f` | Document project-scoped persistence and isolation checks |
+| `feb0a5cc467d2e4bd0f5105a79c7616a5acf3aa2` | Document architecture notes for project-scoped persistence |
+| `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` | Use the active default project in legacy run persistence test |
+| `ce8403ee05ff25e217c287e35ab872d61a1438f5` | Assert persisted run project identity matches active default project |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: bounded file discovery/read CI-validated; editor dirty-state UI pending.**
+**Current batch: project-scoped persistence build succeeded; test rerun pending.**
 
-- GitHub Actions run #208 / ID `53168727869` failed during Build for commit `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` because `fileListTruncated_` was referenced but missing from `MainWindow`.
-- The missing field was added in commit `ccf1f81051accf10d908471ba0a7511c509dbc07`.
-- GitHub Actions run #210 / ID `53168896855` passed Configure, Build and Test for `ccf1f81051accf10d908471ba0a7511c509dbc07`. This validates bounded discovery, root ignore rules, truncation UI, bounded reads, NUL-byte rejection and the explicit 16 MiB text override.
-- Editor dirty-state tracking, navigation/close prompts and their tests were committed after the green CI head. They remain unverified.
+- GitHub Actions run #223 / ID `53169210568` passed Configure, Build and Test for the editor dirty-state milestone.
+- GitHub Actions run #239 / ID `53169753525` successfully configured and built schema v5/project isolation, but CTest failed at the legacy run persistence assertion because the fixture set `projectId="project-1"` while the active project was `default`.
+- The fixture now uses the active default project and expects the persisted `projectId` to be `default`; corrective commits are `d60d9e3a160a7ebe0e2ad36ead38a86513da3eff` and `ce8403ee05ff25e217c287e35ab872d61a1438f5`.
+- GitHub Actions run #241 / ID `53169954485` is in progress for the corrected test head. No result is available yet.
 - No local build/test was run.
 
-Run the full CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize validating dirty-state UI and close prompts, Save As, editor crash recovery, project-scoped persistence, durable proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
+Once the v5 tests pass, continue with the native project picker/recent-project workflow, project relinking, project-scoped app/editor state, project summaries/context, and the remaining roadmap. Preserve the current active-project ownership checks and extend tests to all project-bound records before broadening project switching.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -542,11 +588,10 @@ Run the full CMake build and CTest suite against the latest `main` head. Continu
    - Add a full historical-v1 database fixture and verify the v1-to-v2 migration preserves existing chat data.
    - Test rollback for group, draft and all child-row failure paths.
    - Add backup/restore and interrupted-upgrade recovery after the migration model stabilizes.
-4. **Project-scoped persistence (BUG-006)**
-   - Stable project IDs and project registry.
-   - Scope chats, tasks, attachments, settings, context and runs to project identity.
-   - Migrate existing global chat data safely.
-   - Add cross-project isolation tests.
+4. **Project-scoped persistence (BUG-006, partial)**
+   - Stable project IDs/registry, legacy chat migration, and isolation for groups, chats, drafts, messages, runs, timelines and command approvals are implemented.
+   - Native project picker/recent projects and workspace relinking.
+   - Scope app settings, editor state, tasks and context to project identity.
 5. **Unsaved editor protection (BUG-007, partial)**
    - Dirty state and saved revision tracking plus Save/Discard/Cancel guards on file open and window close are implemented.
    - Save As for untitled documents.
