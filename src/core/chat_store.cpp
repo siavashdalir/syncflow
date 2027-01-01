@@ -169,7 +169,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 8;
+    constexpr int latestVersion = 9;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -365,6 +365,21 @@ bool ChatStore::ensureSchema(std::string* error) {
             !exec(db_, "PRAGMA user_version=8", error, "SQLite schema v8 version update failed: ")) return false;
     }
 
+    // Version 9 persists the last editor location independently for each project.
+    if (currentVersion < 9) {
+        const char* ddl = R"SQL(
+ CREATE TABLE editor_state(
+   project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+   active_file TEXT NOT NULL DEFAULT '',
+   caret_offset INTEGER NOT NULL DEFAULT 0,
+   scroll_line INTEGER NOT NULL DEFAULT 0,
+   updated_at INTEGER NOT NULL
+ );
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v9 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=9", error, "SQLite schema v9 version update failed: ")) return false;
+    }
+
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
     return true;
 }
@@ -394,6 +409,43 @@ bool ChatStore::setActiveProjectTrusted(bool trusted, std::string* error) {
         return false;
     }
     return true;
+}
+
+bool ChatStore::saveEditorState(const ProjectEditorState& state, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (state.caretOffset < 0 || state.scrollLine < 0) {
+        if (error) *error = "Editor caret and scroll positions must be non-negative.";
+        return false;
+    }
+    Statement q(db_, "INSERT INTO editor_state(project_id,active_file,caret_offset,scroll_line,updated_at) "
+                     "VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET "
+                     "active_file=excluded.active_file,caret_offset=excluded.caret_offset,"
+                     "scroll_line=excluded.scroll_line,updated_at=excluded.updated_at");
+    if (!q.ok() || !q.text(1, activeProjectId_) || !q.text(2, state.activeFile) ||
+        sqlite3_bind_int64(q.p, 3, state.caretOffset) != SQLITE_OK ||
+        sqlite3_bind_int64(q.p, 4, state.scrollLine) != SQLITE_OK ||
+        sqlite3_bind_int64(q.p, 5, state.updatedAt ? state.updatedAt : now()) != SQLITE_OK ||
+        sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Save project editor state failed: "); return false;
+    }
+    return true;
+}
+
+std::optional<ProjectEditorState> ChatStore::loadEditorState(std::string* error) const {
+    if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
+    Statement q(db_, "SELECT active_file,caret_offset,scroll_line,updated_at FROM editor_state WHERE project_id=?");
+    if (!q.ok() || !q.text(1, activeProjectId_)) {
+        err(error, db_, "Prepare project editor state query failed: "); return std::nullopt;
+    }
+    const int rc = sqlite3_step(q.p);
+    if (rc == SQLITE_DONE) return std::nullopt;
+    if (rc != SQLITE_ROW) { err(error, db_, "Load project editor state failed: "); return std::nullopt; }
+    ProjectEditorState state;
+    state.activeFile = col(q.p, 0);
+    state.caretOffset = sqlite3_column_int64(q.p, 1);
+    state.scrollLine = sqlite3_column_int64(q.p, 2);
+    state.updatedAt = sqlite3_column_int64(q.p, 3);
+    return state;
 }
 
 bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
