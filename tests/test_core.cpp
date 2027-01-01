@@ -1,4 +1,5 @@
 #include "syncflow/core/chat_store.hpp"
+#include "syncflow/core/command_policy.hpp"
 #include "syncflow/core/file_service.hpp"
 #include "syncflow/core/sandbox.hpp"
 #include "syncflow/editor/editor_document.hpp"
@@ -196,7 +197,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 2);
+    assert(sqlite3_column_int(schemaVersion, 0) == 3);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -273,11 +274,18 @@ int main() {
     approval.workingDirectory = "/workspace";
     approval.sandboxProfile = "build-test";
     approval.requestedAt = 102;
+    approval.riskLevel = "critical";
+    approval.riskReasons = "May discard local changes\\nMay access remote repository";
+    approval.destructive = true;
+    approval.networkCapable = true;
     assert(store.createCommandApproval(approval, &error));
     auto approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 1);
     assert(approvals.front().decision == "pending");
     assert(approvals.front().program == "cmake");
+    assert(approvals.front().riskLevel == "critical");
+    assert(approvals.front().destructive && approvals.front().networkCapable);
+    assert(approvals.front().riskReasons.find("remote repository") != std::string::npos);
     assert(approvals.front().argumentsJson == "[\"--build\",\"build\"]");
     assert(store.resolveCommandApproval(approval.id, "allowed", 103, &error));
     assert(!store.resolveCommandApproval(approval.id, "denied", 104, &error));
@@ -357,6 +365,35 @@ int main() {
     rawDb = nullptr;
     fs::remove(v1Path);
 
+    // A v2 database receives the additive risk-metadata migration.
+    const auto v2Path = (fs::temp_directory_path() /
+        ("syncflow-v2-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(v2Path);
+    assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY); PRAGMA user_version=2;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    ChatStore upgradedV2;
+    assert(upgradedV2.open(v2Path, &error));
+    upgradedV2.close();
+    assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
+    assert(sqlite3_column_int(schemaVersion, 0) == 3);
+    sqlite3_finalize(schemaVersion);
+    sqlite3_stmt* riskColumn = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM pragma_table_info('command_approvals') WHERE name='risk_level'",
+        -1, &riskColumn, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(riskColumn) == SQLITE_ROW);
+    assert(sqlite3_column_int(riskColumn, 0) == 1);
+    sqlite3_finalize(riskColumn);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    fs::remove(v2Path);
+
     // A failed v2 migration must roll back its version bump and partial DDL.
     const auto brokenPath = (fs::temp_directory_path() /
         ("syncflow-broken-migration-" + std::to_string(::getpid()) + ".sqlite")).string();
@@ -401,6 +438,18 @@ int main() {
     assert(error.find("newer than this SyncFlow build supports") != std::string::npos);
     future.close();
     fs::remove(futurePath);
+
+    const auto destructive = classifyCommand("rm", {"-rf", "build"}, "bubblewrap");
+    assert(destructive.destructive && destructive.riskLevel == "high");
+    const auto remoteRewrite = classifyCommand("git", {"push", "--force", "origin", "main"}, "Incus");
+    assert(remoteRewrite.destructive && remoteRewrite.networkCapable);
+    assert(remoteRewrite.riskLevel == "critical");
+    const auto secretRead = classifyCommand("cat", {".env.production"}, "bubblewrap");
+    assert(secretRead.credentialSensitive && secretRead.riskLevel == "high");
+    const auto build = classifyCommand("cmake", {"--build", "."}, "bubblewrap");
+    assert(build.longRunning && build.riskLevel == "medium");
+    const auto safeRead = classifyCommand("cat", {"README.md"}, "bubblewrap");
+    assert(safeRead.riskLevel == "low");
 
     std::cout << "SyncFlow core tests passed\n";
     return 0;
