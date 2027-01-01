@@ -297,8 +297,20 @@ void MainWindow::handleLlmEvents() {
 }
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
-void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
-void MainWindow::openFile(const std::string&p, bool textOverride){
+void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {editor_.markSaved();status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
+void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDirtyPrompt){
+    if(!bypassDirtyPrompt&&editor_.isDirty()&&activeFile_!=p){
+        pendingOpenPath_=p;
+        pendingOpenTextOverride_=textOverride;
+        pendingClose_=false;
+        status_="Unsaved editor changes. Save, discard, or cancel before opening "+p+".";
+        canvas_->invalidate_all();
+        return;
+    }
+    if(activeFile_==p&&editor_.isDirty()&&!bypassDirtyPrompt){
+        status_="The active file already contains unsaved changes.";
+        return;
+    }
     std::string error;
     FileReadOptions options;
     if(textOverride){options.maxBytes=16*1024*1024;options.allowBinary=true;}
