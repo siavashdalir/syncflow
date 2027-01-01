@@ -883,6 +883,15 @@ bool ChatStore::recoverInterruptedState(RecoverySummary* summary, std::string* e
         }
     }
 
+    {
+        Statement q(db_, "UPDATE write_proposals SET status='unknown',resolved_at=? WHERE status='approved'");
+        if (!q.ok() || sqlite3_bind_int64(q.p, 1, recoveredAt) != SQLITE_OK ||
+            sqlite3_step(q.p) != SQLITE_DONE) {
+            err(error, db_, "Mark interrupted write proposals unknown failed: "); return false;
+        }
+        recovered.unknownWriteProposals = static_cast<std::size_t>(sqlite3_changes(db_));
+    }
+
     for (const auto& runId : runs) {
         const std::string note = "Run interrupted because the application stopped before completion.";
         Statement q(db_, "UPDATE agent_runs SET status='failed',finished_at=?,"
