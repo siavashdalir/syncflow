@@ -471,6 +471,7 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
     saveEditorState();
     if (!saveDraft()) return;
     std::string error;
+    editorConflict_ = false;
     if (!files_.setWorkspaceRoot(canonicalRoot, &error)) {
         pendingRelinkPath_ = canonicalRoot;
         status_ = "Cannot open this project root: " + error + " | Use Relink project to choose its moved folder.";
@@ -756,6 +757,7 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     refreshFileList();
     editor_.setText(*data,languageFor(p));
     editorBaseContent_=*data;
+    editorConflict_=false;
     editorRecoveryStateId_=editor_.stateId();
     editorRecoveryPending_=false;
     if(editorRecoveryPath_.empty()||(editorRecoveryPath_==p&&!editorRecoveryConflict_)){
