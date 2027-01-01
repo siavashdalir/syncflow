@@ -550,7 +550,7 @@ bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
             if (error) *error = "The destination is the protected default project root and cannot be merged.";
             return false;
         }
-        for (const char* table : {"chat_groups", "chats", "agent_runs", "write_proposals", "editor_recovery", "project_editor_state", "project_settings"}) {
+        for (const char* table : {"chat_groups", "chats", "agent_runs", "write_proposals", "editor_recovery", "project_editor_state"}) {
             const std::string sql = std::string("SELECT COUNT(*) FROM ") + table + " WHERE project_id=?";
             Statement count(db_, sql.c_str());
             if (!count.ok() || !count.text(1, targetProjectId) || sqlite3_step(count.p) != SQLITE_ROW) {
@@ -559,6 +559,21 @@ bool ChatStore::relinkProject(const std::string& oldCanonicalRoot,
             if (sqlite3_column_int64(count.p, 0) != 0) {
                 if (error) *error = "The destination path belongs to another project that already contains data; relinking would be ambiguous.";
                 return false;
+            }
+        }
+        {
+            Statement settings(db_, "SELECT model_alias,think_level FROM project_settings WHERE project_id=?");
+            if (!settings.ok() || !settings.text(1, targetProjectId)) {
+                err(error, db_, "Check destination project preferences failed: "); return false;
+            }
+            const int rc = sqlite3_step(settings.p);
+            if (rc == SQLITE_ROW &&
+                (col(settings.p, 0) != "hydrogen" || col(settings.p, 1) != "medium")) {
+                if (error) *error = "The destination project has custom model preferences; relinking would discard them.";
+                return false;
+            }
+            if (rc != SQLITE_ROW && rc != SQLITE_DONE) {
+                err(error, db_, "Read destination project preferences failed: "); return false;
             }
         }
         Statement remove(db_, "DELETE FROM projects WHERE id=?");
