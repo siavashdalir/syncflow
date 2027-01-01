@@ -459,7 +459,24 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
 
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
-void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {editor_.markSaved();status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
+void MainWindow::saveEditor(){
+    if(activeFile_.empty()){status_="No file open.";return;}
+    std::string error;
+    if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;
+    else{
+        editor_.markSaved();
+        editorBaseContent_=editor_.text();
+        editorRecoveryStateId_=editor_.stateId();
+        editorRecoveryPending_=false;
+        std::string recoveryError;
+        if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
+            status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
+        else status_="Saved "+activeFile_;
+        refreshFileList();
+        if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+    }
+    canvas_->invalidate_all();
+}
 void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDirtyPrompt){
     if(!bypassDirtyPrompt&&editor_.isDirty()&&activeFile_!=p){
         pendingOpenPath_=p;
@@ -493,6 +510,10 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     activeFile_=p;
     refreshFileList();
     editor_.setText(*data,languageFor(p));
+    editorBaseContent_=*data;
+    editorRecoveryStateId_=editor_.stateId();
+    editorRecoveryPending_=false;
+    store_.clearEditorRecovery(nullptr);
     editorScrollLine_=0;
     status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";
     if(textOverride)status_+=" | explicit text override";
