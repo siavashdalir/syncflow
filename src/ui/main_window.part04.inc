@@ -298,7 +298,32 @@ void MainWindow::handleLlmEvents() {
 
 void MainWindow::refreshFileList(){fileList_=files_.listFiles(nullptr,&fileListTruncated_);}
 void MainWindow::saveEditor(){if(activeFile_.empty()){status_="No file open.";return;}std::string error;if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;else {status_="Saved "+activeFile_;refreshFileList();if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore."; }canvas_->invalidate_all();}
-void MainWindow::openFile(const std::string&p){std::string error;auto data=files_.readFile(p,&error);if(!data){status_="Open failed: "+error;return;}activeFile_=p;refreshFileList();editor_.setText(*data,languageFor(p));editorScrollLine_=0;status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";canvas_->invalidate_all();}
+void MainWindow::openFile(const std::string&p, bool textOverride){
+    std::string error;
+    FileReadOptions options;
+    if(textOverride){options.maxBytes=16*1024*1024;options.allowBinary=true;}
+    auto data=files_.readFile(p,&error,options);
+    if(!data){
+        if(!textOverride&&(error.find("binary data")!=std::string::npos||
+                           error.find("configured read limit")!=std::string::npos)){
+            pendingTextOverridePath_=p;
+            status_="Open blocked: "+error+" Use Open as text for a bounded 16 MiB override.";
+        }else{
+            pendingTextOverridePath_.clear();
+            status_="Open failed: "+error;
+        }
+        return;
+    }
+    pendingTextOverridePath_.clear();
+    activeFile_=p;
+    refreshFileList();
+    editor_.setText(*data,languageFor(p));
+    editorScrollLine_=0;
+    status_="Opened "+p+" | "+std::to_string(editor_.scanMap().lineCount)+" lines";
+    if(textOverride)status_+=" | explicit text override";
+    if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+    canvas_->invalidate_all();
+}
 void MainWindow::selectChat(const std::string&g,const std::string&c){saveDraft();activeGroupId_=g;activeChatId_=c;for(auto&group:groups_)for(auto&chat:group.chats)if(chat.id==c){attachedFiles_=chat.attachedFiles;if(surface_)surface_->setComposerText(chat.draft);break;}draftDirty_=false;canvas_->invalidate_all();}
 void MainWindow::createGroup(){ChatGroup g;g.id=makeId("group");g.name="New task group";g.expanded=true;for(auto&x:groups_)x.expanded=false;Chat c;c.id=makeId("chat");c.groupId=g.id;c.title="New conversation";g.chats.push_back(c);groups_.push_back(g);activeGroupId_=g.id;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveGroup(g,nullptr);store_.saveChat(c,nullptr);canvas_->invalidate_all();}
 void MainWindow::createChat(const std::string&g){auto it=std::find_if(groups_.begin(),groups_.end(),[&](const auto&v){return v.id==g;});if(it==groups_.end())return;Chat c;c.id=makeId("chat");c.groupId=g;c.title="New conversation";it->chats.insert(it->chats.begin(),c);it->expanded=true;activeGroupId_=g;activeChatId_=c.id;attachedFiles_.clear();if(surface_)surface_->clearComposer();store_.saveChat(c,nullptr);store_.saveGroup(*it,nullptr);canvas_->invalidate_all();}
