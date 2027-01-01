@@ -20,6 +20,18 @@ public:
     bool saveDraft(const std::string& chatId, const std::string& draft,
                    const std::vector<std::string>& files, std::string* error = nullptr);
     bool appendMessage(const std::string& chatId, const ChatMessage& message, std::string* error = nullptr);
+    bool createRun(const AgentRunRecord& run, std::string* error = nullptr);
+    bool updateRun(const std::string& runId, const std::string& status,
+                   std::int64_t finishedAt = 0, const std::string& errorText = {},
+                   std::string* error = nullptr);
+    bool appendRunEvent(const RunEventRecord& event, std::string* error = nullptr);
+    std::vector<RunEventRecord> loadRunEvents(const std::string& runId,
+                                               std::string* error = nullptr) const;
+    bool createCommandApproval(const CommandApprovalRecord& approval, std::string* error = nullptr);
+    bool resolveCommandApproval(const std::string& approvalId, const std::string& decision,
+                                std::int64_t decidedAt, std::string* error = nullptr);
+    std::vector<CommandApprovalRecord> loadCommandApprovals(const std::string& runId,
+                                                             std::string* error = nullptr) const;
     bool saveAppState(const std::string& key, const std::string& value, std::string* error = nullptr);
     std::string loadAppState(const std::string& key, std::string* error = nullptr) const;
     std::string databasePath() const { return path_; }
