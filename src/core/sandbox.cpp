@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <initializer_list>
 #include <fcntl.h>
 #include <poll.h>
 #include <sys/resource.h>
@@ -97,8 +98,14 @@ SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,con
 
  struct rlimit inheritedFiles{};
  rlim_t closeLimit=65536;
- if(::getrlimit(RLIMIT_NOFILE,&inheritedFiles)==0&&inheritedFiles.rlim_cur!=RLIM_INFINITY)
-  closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(INT_MAX));
+ if(::getrlimit(RLIMIT_NOFILE,&inheritedFiles)==0){
+  if(inheritedFiles.rlim_cur!=RLIM_INFINITY)
+   closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(INT_MAX));
+  else{
+   const long openMaximum=::sysconf(_SC_OPEN_MAX);
+   if(openMaximum>0)closeLimit=std::min<rlim_t>(static_cast<rlim_t>(openMaximum),static_cast<rlim_t>(INT_MAX));
+  }
+ }
 
  int outPipe[2],errPipe[2];
  if(::pipe(outPipe)!=0){result.standardError=std::strerror(errno);return result;}
