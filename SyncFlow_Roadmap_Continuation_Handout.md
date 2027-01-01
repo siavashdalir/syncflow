@@ -570,14 +570,14 @@ Limitations:
 - GitHub Actions run ID `53177674903` passed Configure, Build and Test for the editor conflict UI and save-path changes.
 
 
-### 3.23 Project overview includes active model preferences — implemented, CI queued
+### 3.23 Project overview includes active model preferences — implemented, CI-validated
 
 Changes:
 - `src/ui/main_window.part03.inc`
   - The recent-project overview now also shows the active model alias and thinking level alongside chat count, project entries and trust/tool state.
 - Updated README and architecture documentation.
 
-- GitHub Actions run ID `53177934411` is queued for the dropdown overview update.
+- GitHub Actions run ID `53177934411` passed Configure, Build and Test for the dropdown overview update.
 
 
 ## 4. Commits created in this batch
@@ -803,6 +803,13 @@ Verified project persistence and recent-project switching commits:
 - `299988c33b12f729bd08e51ce18bd8d63dab3611` — include model/thinking preferences in project overview.
 - `9225aad9bdcf86ec7f5c714c4e39695f21bb452e` — document model preferences in README project overview.
 - `5c7a4ea8e12af4c3ba83840a82c37a99dd000470` — document model preferences in architecture project overview.
+
+
+- `a0665817f7fd85ca4bc6b0a7e5509fbef4046ff7` — allow default destination preferences but protect custom settings during relink.
+- `9716acb8959d3961d58adab3f82ba38b6f5ab91e` — test relinking onto default preferences and rejecting custom destination settings.
+- `4143fc2c62c260fccd59ccd395c96f97ecce10c5` — clarify default preferences in architecture relink rules.
+- `539de970f9ae4eb848a38a39828bce40c37ce0a7` — document custom destination preference protection.
+- `2158f1fd7fbcb8dee590445c66bdfc66f235dc8a` — record expanded project overview CI success.
 
 ## 5. Validation state
 
