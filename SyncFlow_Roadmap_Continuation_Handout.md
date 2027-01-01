@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `dbd33d6a210c31adecb54eb7ccb20d06e60272c3`
+**Latest repository head inspected:** `3b4b93a597601b2246ffae03242a485dea488c79`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `dbd33d6a210c31adecb54eb7ccb20d06e60272c3`.
+- Latest commit at handoff: `3b4b93a597601b2246ffae03242a485dea488c79`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -300,6 +300,30 @@ Limitations:
 - This file-discovery/read batch has not yet completed CI validation.
 
 
+
+### 3.11 Editor dirty-state tracking and data-loss guards — implemented, validation pending
+
+Changes:
+- `include/syncflow/editor/editor_document.hpp`, `src/editor/editor_document.cpp`
+  - Added unique edit-state identities and a saved-state identity.
+  - Edit, undo and redo operations restore the correct state identity; undoing back to the saved revision clears dirty state, while divergent edits receive new identities.
+  - `markSaved()` records the current state as saved.
+- `include/syncflow/ui/main_window.hpp`, `src/ui/main_window.part04.inc`
+  - Successful file saves mark the current editor revision saved.
+  - Opening another file while dirty now defers navigation and asks for Save/Discard/Cancel.
+  - WM close requests while dirty now ask for Save/Discard/Cancel rather than immediately destroying the window.
+- `src/ui/main_window.part01.inc`, `src/ui/main_window.part03.inc`
+  - Added status-bar Save/Discard/Cancel controls for dirty-document navigation and close prompts.
+- `tests/test_core.cpp`
+  - Added dirty-state tests for edit, undo to saved state, redo, save, undo after save and divergent edit after undo.
+- Updated README, architecture and security documentation.
+
+Limitations:
+- Dirty editor contents are not yet journaled or restored after a crash.
+- Save As for an untitled document is not implemented; if the user edits before opening a file, the Save action has no target path.
+- This UI milestone has not yet completed CI validation.
+
+
 ## 4. Commits created in this batch
 
 All commits are on `main`:
@@ -474,17 +498,31 @@ All commits are on `main`:
 | `e7230dbb304e3f29f8487ef06618d8454ac2f353` | Document bounded text reads and explicit binary override |
 | `95b5db61bf950ff3fa2d2cdca17d280da8cfc9ec` | Document bounded reads and explicit text override |
 | `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` | Document file read size and binary content policy |
+| `ccf1f81051accf10d908471ba0a7511c509dbc07` | Declare file listing truncation state used by the workspace UI |
+| `a61a4520bdd4748dfdb17abb0d1711e1cf0c0c4c` | Add revision-based dirty tracking to the editor document |
+| `017f94d60fef6a4aec262899d61c02d00d51f3d3` | Track editor revision identity across edits, undo and redo |
+| `66f6b941207eb6243ce75612c6c0e70ed858b3ea` | Test editor dirty state across save, undo and divergent edits |
+| `45cb703c39b0e3b8894008e9233157152b8a9fac` | Add unsaved-editor navigation and close prompt state |
+| `cfde6264060f60c7b5e1884d44d036be829a4421` | Guard file navigation against unsaved editor changes |
+| `070e17ef20019965dbc5d7ce1a470ff3936ded5e` | Render Save Discard Cancel controls for unsaved editor changes |
+| `138f62c747f6f65cf9c09fcf1c73e21da8c9a864` | Wire Save Discard Cancel actions for dirty editor navigation |
+| `028338cacee516f6f7798e57f43a3f5fe8fc8291` | Protect window close against unsaved editor changes |
+| `e9565970f479374717bcd5b80b053f432733768a` | Record successful bounded file discovery and read CI validation |
+| `903c8912ae8e12c11e2affa60879a568c9a76ec6` | Document editor dirty revision tracking and navigation guard |
+| `3b4b93a597601b2246ffae03242a485dea488c79` | Document unsaved editor data-loss protection |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: previous startup-recovery baseline passed; bounded discovery/read changes pending.**
+**Current batch: bounded file discovery/read CI-validated; editor dirty-state UI pending.**
 
-- GitHub Actions run #174 / ID `53167998188` passed Configure, Build and Test for commit `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`.
-- Bounded file discovery, root ignore parsing, UI truncation feedback, bounded file reads, binary rejection and the explicit text override were committed after that green CI head.
-- Workflow lookup for the latest code/documentation head `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` returned no run. No local build/test was run. These latest changes remain unverified.
+- GitHub Actions run #208 / ID `53168727869` failed during Build for commit `dbd33d6a210c31adecb54eb7ccb20d06e60272c3` because `fileListTruncated_` was referenced but missing from `MainWindow`.
+- The missing field was added in commit `ccf1f81051accf10d908471ba0a7511c509dbc07`.
+- GitHub Actions run #210 / ID `53168896855` passed Configure, Build and Test for `ccf1f81051accf10d908471ba0a7511c509dbc07`. This validates bounded discovery, root ignore rules, truncation UI, bounded reads, NUL-byte rejection and the explicit 16 MiB text override.
+- Editor dirty-state tracking, navigation/close prompts and their tests were committed after the green CI head. They remain unverified.
+- No local build/test was run.
 
-Run the full CMake build and CTest suite against the latest `main` head when available. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize bounded discovery/read compile/tests, nested ignore semantics, lazy tree loading, project-scoped persistence, editor dirty-state/recovery, proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
+Run the full CMake build and CTest suite against the latest `main` head. Continue implementation in parallel; do not let missing CI stop dependency-safe work. Prioritize validating dirty-state UI and close prompts, Save As, editor crash recovery, project-scoped persistence, durable proposal review queue, crash-safe command-result recording, Incus cancellation verification, artifact capture, Xlive runtime and the opened-directory relocation race.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -509,9 +547,9 @@ Run the full CMake build and CTest suite against the latest `main` head when ava
    - Scope chats, tasks, attachments, settings, context and runs to project identity.
    - Migrate existing global chat data safely.
    - Add cross-project isolation tests.
-5. **Unsaved editor protection (BUG-007)**
-   - Dirty state and saved revision tracking.
-   - Save/discard/cancel guards on open/switch/close.
+5. **Unsaved editor protection (BUG-007, partial)**
+   - Dirty state and saved revision tracking plus Save/Discard/Cancel guards on file open and window close are implemented.
+   - Save As for untitled documents.
    - Crash recovery and restore tests.
 6. **Durable multi-proposal review queue (BUG-008)**
    - Unique proposal IDs and originating run identity.
