@@ -374,6 +374,54 @@ int main() {
     assert(savedRun->chatId == chat.id && savedRun->projectId == "project-1");
     assert(savedRun->finishedAt == 104);
     assert(!store.loadRun("missing-run", &error));
+
+    AgentRunRecord interruptedRun;
+    interruptedRun.id = "run-interrupted";
+    interruptedRun.chatId = chat.id;
+    interruptedRun.startedAt = 200;
+    assert(store.createRun(interruptedRun, &error));
+    assert(store.appendRunEvent({"", interruptedRun.id, 0, "run_started", "{}", 200}, &error));
+    assert(store.updateRun(interruptedRun.id, "running", 0, "", &error));
+
+    CommandApprovalRecord pendingRecovery;
+    pendingRecovery.id = "approval-pending-recovery";
+    pendingRecovery.runId = interruptedRun.id;
+    pendingRecovery.commandId = 11;
+    pendingRecovery.program = "cmake";
+    pendingRecovery.requestedAt = 201;
+    assert(store.createCommandApproval(pendingRecovery, &error));
+
+    CommandApprovalRecord runningRecovery;
+    runningRecovery.id = "approval-running-recovery";
+    runningRecovery.runId = interruptedRun.id;
+    runningRecovery.commandId = 12;
+    runningRecovery.program = "make";
+    runningRecovery.requestedAt = 202;
+    assert(store.createCommandApproval(runningRecovery, &error));
+    assert(store.resolveCommandApproval(runningRecovery.id, "allowed", 203, &error));
+
+    RecoverySummary recovery;
+    assert(store.recoverInterruptedState(&recovery, &error));
+    assert(recovery.interruptedRuns == 1);
+    assert(recovery.cancelledApprovals == 1);
+    assert(recovery.unknownCommandResults == 1);
+    savedRun = store.loadRun(interruptedRun.id, &error);
+    assert(savedRun && savedRun->status == "failed");
+    auto recoveredApprovals = store.loadCommandApprovals(interruptedRun.id, &error);
+    assert(recoveredApprovals.size() == 2);
+    assert(recoveredApprovals[0].decision == "cancelled");
+    assert(recoveredApprovals[0].executionStatus == "cancelled");
+    assert(recoveredApprovals[1].decision == "allowed");
+    assert(recoveredApprovals[1].executionStatus == "unknown");
+    assert(recoveredApprovals[1].standardError.find("unavailable") != std::string::npos);
+    auto recoveryEvents = store.loadRunEvents(interruptedRun.id, &error);
+    assert(recoveryEvents.size() == 4);
+    assert(recoveryEvents.back().eventType == "run_interrupted_on_recovery");
+    RecoverySummary secondRecovery;
+    assert(store.recoverInterruptedState(&secondRecovery, &error));
+    assert(secondRecovery.interruptedRuns == 0);
+    assert(secondRecovery.cancelledApprovals == 0);
+    assert(secondRecovery.unknownCommandResults == 0);
     store.close();
 
     // Force attachment writes to fail and verify that the parent row changes roll back.
