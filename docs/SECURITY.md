@@ -15,7 +15,7 @@ LLM file writes are stored as project-scoped proposals before they appear in the
 
 ## Project switching
 
-The native recent-project dropdown only selects roots already recorded in the local project registry. It refuses to switch while an agent request or command/file approval is active, saves the current chat draft before changing roots, and prompts before discarding a dirty editor buffer. New roots can be selected by entering an absolute directory path in the native project dropdown or through `SYNCFLOW_WORKSPACE` at startup; the switcher does not accept model-provided paths. The selected directory is canonicalized and opened through FileService before its project identity is registered.
+The native recent-project dropdown only selects roots already recorded in the local project registry. It refuses to switch while an agent request or command/file approval is active, saves the current chat draft before changing roots, and prompts before discarding a dirty editor buffer. New roots can be selected by entering an absolute directory path or using the native directory browser in the project dropdown, or through `SYNCFLOW_WORKSPACE` at startup; the switcher does not accept model-provided paths. The browser skips symlink entries and canonicalizes the selected directory; FileService then opens the root through its trusted directory descriptor before project identity is registered.
 
 ## Project data isolation
 
