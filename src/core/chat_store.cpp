@@ -368,7 +368,7 @@ bool ChatStore::ensureSchema(std::string* error) {
     // Version 9 persists the last editor location independently for each project.
     if (currentVersion < 9) {
         const char* ddl = R"SQL(
- CREATE TABLE editor_state(
+ CREATE TABLE project_editor_state(
    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
    active_file TEXT NOT NULL DEFAULT '',
    caret_offset INTEGER NOT NULL DEFAULT 0,
@@ -376,8 +376,19 @@ bool ChatStore::ensureSchema(std::string* error) {
    updated_at INTEGER NOT NULL
  );
  )SQL";
-        if (!exec(db_, ddl, error, "SQLite schema v9 migration failed: ") ||
-            !exec(db_, "PRAGMA user_version=9", error, "SQLite schema v9 version update failed: ")) return false;
+        if (!exec(db_, ddl, error, "SQLite schema v9 migration failed: ")) return false;
+        bool hasLegacyEditorState = false;
+        {
+            Statement legacy(db_, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='editor_state'");
+            if (!legacy.ok()) { err(error, db_, "Inspect legacy editor state failed: "); return false; }
+            hasLegacyEditorState = sqlite3_step(legacy.p) == SQLITE_ROW;
+        }
+        if (hasLegacyEditorState &&
+            !exec(db_, "INSERT INTO project_editor_state(project_id,active_file,caret_offset,scroll_line,updated_at) "
+                       "SELECT 'default',file_path,caret_end,0,updated_at FROM editor_state "
+                       "ORDER BY updated_at DESC LIMIT 1",
+                  error, "Migrate legacy editor location failed: ")) return false;
+        if (!exec(db_, "PRAGMA user_version=9", error, "SQLite schema v9 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
@@ -417,7 +428,7 @@ bool ChatStore::saveEditorState(const ProjectEditorState& state, std::string* er
         if (error) *error = "Editor caret and scroll positions must be non-negative.";
         return false;
     }
-    Statement q(db_, "INSERT INTO editor_state(project_id,active_file,caret_offset,scroll_line,updated_at) "
+    Statement q(db_, "INSERT INTO project_editor_state(project_id,active_file,caret_offset,scroll_line,updated_at) "
                      "VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET "
                      "active_file=excluded.active_file,caret_offset=excluded.caret_offset,"
                      "scroll_line=excluded.scroll_line,updated_at=excluded.updated_at");
@@ -433,7 +444,7 @@ bool ChatStore::saveEditorState(const ProjectEditorState& state, std::string* er
 
 std::optional<ProjectEditorState> ChatStore::loadEditorState(std::string* error) const {
     if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
-    Statement q(db_, "SELECT active_file,caret_offset,scroll_line,updated_at FROM editor_state WHERE project_id=?");
+    Statement q(db_, "SELECT active_file,caret_offset,scroll_line,updated_at FROM project_editor_state WHERE project_id=?");
     if (!q.ok() || !q.text(1, activeProjectId_)) {
         err(error, db_, "Prepare project editor state query failed: "); return std::nullopt;
     }
@@ -552,13 +563,14 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
             *count = sqlite3_column_int64(q.p, 0);
             return true;
         };
-        std::int64_t otherProjects = 0, legacyGroups = 0, legacyChats = 0;
+        std::int64_t otherProjects = 0, legacyGroups = 0, legacyChats = 0, legacyEditorState = 0;
         if (!scalarCount("SELECT COUNT(*) FROM projects WHERE id<>'default'", &otherProjects) ||
             !scalarCount("SELECT COUNT(*) FROM chat_groups WHERE project_id='default'", &legacyGroups) ||
-            !scalarCount("SELECT COUNT(*) FROM chats WHERE project_id='default'", &legacyChats)) {
+            !scalarCount("SELECT COUNT(*) FROM chats WHERE project_id='default'", &legacyChats) ||
+            !scalarCount("SELECT COUNT(*) FROM project_editor_state WHERE project_id='default'", &legacyEditorState)) {
             err(error, db_, "Inspect legacy project data failed: "); return false;
         }
-        const bool migrateLegacy = otherProjects == 0 && (legacyGroups != 0 || legacyChats != 0);
+        const bool migrateLegacy = otherProjects == 0 && (legacyGroups != 0 || legacyChats != 0 || legacyEditorState != 0);
         if (otherProjects == 0 && !migrateLegacy) {
             id = "default";
             Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=?,trust_state=CASE WHEN root_path='' THEN 'untrusted' ELSE trust_state END WHERE id='default'");
@@ -589,7 +601,7 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
                 err(error, db_, "Create project registry entry failed: "); return false;
             }
             if (migrateLegacy) {
-                for (const char* table : {"chat_groups", "chats", "agent_runs"}) {
+                for (const char* table : {"chat_groups", "chats", "agent_runs", "project_editor_state"}) {
                     const std::string sql = std::string("UPDATE ") + table + " SET project_id=? WHERE project_id='default'";
                     Statement move(db_, sql.c_str());
                     if (!move.ok() || !move.text(1, id) || sqlite3_step(move.p) != SQLITE_DONE) {
