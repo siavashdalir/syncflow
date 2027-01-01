@@ -114,6 +114,27 @@ int main() {
     ChatStore store;
     const auto dbPath = (temp / "history.sqlite").string();
     assert(store.open(dbPath, &error));
+    // Fresh databases are migrated through the ordered v1 and v2 migrations.
+    assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
+    sqlite3_stmt* schemaVersion = nullptr;
+    assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
+    assert(sqlite3_column_int(schemaVersion, 0) == 2);
+    sqlite3_finalize(schemaVersion);
+    const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
+    for (const char* table : durableTables) {
+        sqlite3_stmt* tableQuery = nullptr;
+        assert(sqlite3_prepare_v2(rawDb,
+            "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?",
+            -1, &tableQuery, nullptr) == SQLITE_OK);
+        assert(sqlite3_bind_text(tableQuery, 1, table, -1, SQLITE_STATIC) == SQLITE_OK);
+        assert(sqlite3_step(tableQuery) == SQLITE_ROW);
+        assert(sqlite3_column_int(tableQuery, 0) == 1);
+        sqlite3_finalize(tableQuery);
+    }
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+
     ChatGroup group;
     group.id = "g1";
     group.name = "Test group";
@@ -182,6 +203,43 @@ int main() {
     fs::remove_all(temp);
     fs::remove_all(outsideDir);
     fs::remove(outside);
+
+    // A database already at v1 must receive only the v2 migration.
+    const auto v1Path = (fs::temp_directory_path() /
+        ("syncflow-v1-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(v1Path);
+    assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb,
+        "CREATE TABLE chats(id TEXT PRIMARY KEY); PRAGMA user_version=1;",
+        nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    ChatStore migrated;
+    assert(migrated.open(v1Path, &error));
+    migrated.close();
+    assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
+    assert(sqlite3_column_int(schemaVersion, 0) == 2);
+    sqlite3_finalize(schemaVersion);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    fs::remove(v1Path);
+
+    // Never downgrade or mutate a database from a newer application version.
+    const auto futurePath = (fs::temp_directory_path() /
+        ("syncflow-future-" + std::to_string(::getpid()) + ".sqlite")).string();
+    fs::remove(futurePath);
+    assert(sqlite3_open(futurePath.c_str(), &rawDb) == SQLITE_OK);
+    assert(sqlite3_exec(rawDb, "PRAGMA user_version=99;", nullptr, nullptr, nullptr) == SQLITE_OK);
+    sqlite3_close(rawDb);
+    rawDb = nullptr;
+    ChatStore future;
+    assert(!future.open(futurePath, &error));
+    assert(error.find("newer than this SyncFlow build supports") != std::string::npos);
+    future.close();
+    fs::remove(futurePath);
+
     std::cout << "SyncFlow core tests passed\n";
     return 0;
 }
