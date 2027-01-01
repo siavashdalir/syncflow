@@ -11,11 +11,34 @@
 #include <sys/resource.h>
 #include <sys/types.h>
 #include <sys/wait.h>
+#include <sys/syscall.h>
+#include <cstdint>
 #include <unistd.h>
+
+extern char **environ;
 
 namespace syncflow {
 namespace {
-bool existsOnPath(const char* name){const char* p=std::getenv("PATH");if(!p)return false;std::string path=p;size_t at=0;while(at<=path.size()){size_t end=path.find(':',at);if(end==std::string::npos)end=path.size();std::filesystem::path candidate=path.substr(at,end-at);if(candidate.empty())candidate=".";candidate/=name;if(::access(candidate.c_str(),X_OK)==0)return true;at=end+1;}return false;}
+std::string resolveOnPath(const std::string& name) {
+ const char* rawPath=std::getenv("PATH");
+ if(!rawPath||name.empty())return {};
+ const std::string path=rawPath;
+ std::size_t at=0;
+ while(at<=path.size()){
+  const std::size_t end=path.find(':',at);
+  const std::size_t stop=end==std::string::npos?path.size():end;
+  std::filesystem::path candidate=path.substr(at,stop-at);
+  if(candidate.empty())candidate=".";
+  candidate/=name;
+  struct stat st{};
+  if(::access(candidate.c_str(),X_OK)==0&&::stat(candidate.c_str(),&st)==0&&S_ISREG(st.st_mode))
+   return candidate.string();
+  if(end==std::string::npos)break;
+  at=end+1;
+ }
+ return {};
+}
+bool existsOnPath(const char* name){return !resolveOnPath(name).empty();}
 void nonblock(int fd){int f=fcntl(fd,F_GETFL,0);if(f>=0)fcntl(fd,F_SETFL,f|O_NONBLOCK);}
 void readPipe(int fd,std::string& target,std::size_t limit,bool& closed){char b[8192];while(true){ssize_t n=::read(fd,b,sizeof(b));if(n>0){if(target.size()<limit)target.append(b,std::min<std::size_t>((size_t)n,limit-target.size()));}else if(n==0){closed=true;break;}else{if(errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR)closed=true;break;}}}
 }
@@ -43,11 +66,92 @@ SandboxResult SandboxRunner::run(const std::string& workspace,const std::string&
  }
  argv.insert(argv.end(),args.begin(),args.end());return runProcess(argv,timeoutMs,outputLimit);
 }
-SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int timeoutMs,std::size_t outputLimit)const{
- SandboxResult result;if(argv.empty()){result.standardError="Empty sandbox command.";return result;}int outPipe[2],errPipe[2];if(pipe(outPipe)!=0){result.standardError=std::strerror(errno);return result;}if(pipe(errPipe)!=0){const int saved=errno;close(outPipe[0]);close(outPipe[1]);result.standardError=std::strerror(saved);return result;}
- pid_t pid=fork();if(pid==0){setpgid(0,0);dup2(outPipe[1],STDOUT_FILENO);dup2(errPipe[1],STDERR_FILENO);close(outPipe[0]);close(outPipe[1]);close(errPipe[0]);close(errPipe[1]);int nullfd=open("/dev/null",O_RDONLY);if(nullfd>=0){dup2(nullfd,STDIN_FILENO);close(nullfd);}rlimit cpu{(rlim_t)std::max(1,timeoutMs/1000+3),(rlim_t)std::max(2,timeoutMs/1000+5)};setrlimit(RLIMIT_CPU,&cpu);rlimit core{0,0};setrlimit(RLIMIT_CORE,&core);rlimit files{256,256};setrlimit(RLIMIT_NOFILE,&files);rlimit fsize{512ULL*1024*1024,512ULL*1024*1024};setrlimit(RLIMIT_FSIZE,&fsize);std::vector<char*> av;for(const auto& a:argv)av.push_back(const_cast<char*>(a.c_str()));av.push_back(nullptr);execvp(av[0],av.data());_exit(127);}
- close(outPipe[1]);close(errPipe[1]);if(pid<0){close(outPipe[0]);close(errPipe[0]);result.standardError=std::strerror(errno);return result;}setpgid(pid,pid);nonblock(outPipe[0]);nonblock(errPipe[0]);bool outClosed=false,errClosed=false,done=false;int status=0;const auto start=std::chrono::steady_clock::now();
- while(!done||!outClosed||!errClosed){pollfd pfds[2]={{outPipe[0],POLLIN|POLLHUP,0},{errPipe[0],POLLIN|POLLHUP,0}};poll(pfds,2,50);if(!outClosed&&pfds[0].revents)readPipe(outPipe[0],result.standardOutput,outputLimit,outClosed);if(!errClosed&&pfds[1].revents)readPipe(errPipe[0],result.standardError,outputLimit,errClosed);if(!done){pid_t w=waitpid(pid,&status,WNOHANG);if(w==pid)done=true;else if(w<0&&errno!=EINTR)done=true;}if(std::chrono::steady_clock::now()-start>=std::chrono::milliseconds(std::max(1,timeoutMs))&&(!done||!outClosed||!errClosed)){result.timedOut=true;kill(-pid,SIGKILL);if(!done){kill(pid,SIGKILL);while(waitpid(pid,&status,0)<0&&errno==EINTR){}}break;}}
- close(outPipe[0]);close(errPipe[0]);if(WIFEXITED(status))result.exitCode=WEXITSTATUS(status);else if(WIFSIGNALED(status))result.exitCode=128+WTERMSIG(status);if(result.timedOut)result.standardError+="\nSandbox process terminated after its time limit.";return result;
+SandboxResult SandboxRunner::runProcess(const std::vector<std::string>& argv,int timeoutMs,std::size_t outputLimit)const {
+ SandboxResult result;
+ if(argv.empty()){result.standardError="Empty sandbox command.";return result;}
+
+ // Resolve PATH and construct argv in the parent. The child of a multithreaded
+ // process must not allocate, use stdio, or call PATH-searching exec wrappers.
+ const std::string executable=resolveOnPath(argv.front());
+ if(executable.empty()){result.standardError="Sandbox launcher is not executable or is missing from PATH.";return result;}
+ std::vector<char*> childArgv;
+ childArgv.reserve(argv.size()+1);
+ for(const auto& value:argv)childArgv.push_back(const_cast<char*>(value.c_str()));
+ childArgv.push_back(nullptr);
+
+ struct rlimit inheritedFiles{};
+ rlim_t closeLimit=65536;
+ if(::getrlimit(RLIMIT_NOFILE,&inheritedFiles)==0&&inheritedFiles.rlim_cur!=RLIM_INFINITY)
+  closeLimit=std::min<rlim_t>(inheritedFiles.rlim_cur,static_cast<rlim_t>(UINT32_MAX));
+
+ int outPipe[2],errPipe[2];
+ if(::pipe2(outPipe,O_CLOEXEC)!=0){result.standardError=std::strerror(errno);return result;}
+ if(::pipe2(errPipe,O_CLOEXEC)!=0){const int saved=errno;::close(outPipe[0]);::close(outPipe[1]);result.standardError=std::strerror(saved);return result;}
+
+ const pid_t pid=::fork();
+ if(pid==0){
+  ::setpgid(0,0);
+  ::dup2(outPipe[1],STDOUT_FILENO);
+  ::dup2(errPipe[1],STDERR_FILENO);
+  const int nullfd=::open("/dev/null",O_RDONLY);
+  if(nullfd>=0){::dup2(nullfd,STDIN_FILENO);::close(nullfd);}
+
+  const struct rlimit cpu{static_cast<rlim_t>(std::max(1,timeoutMs/1000+3)),
+                          static_cast<rlim_t>(std::max(2,timeoutMs/1000+5))};
+  const struct rlimit core{0,0};
+  const struct rlimit files{256,256};
+  const struct rlimit fsize{512ULL*1024*1024,512ULL*1024*1024};
+#if defined(SYS_prlimit64)
+  ::syscall(SYS_prlimit64,0,RLIMIT_CPU,&cpu,nullptr);
+  ::syscall(SYS_prlimit64,0,RLIMIT_CORE,&core,nullptr);
+  ::syscall(SYS_prlimit64,0,RLIMIT_NOFILE,&files,nullptr);
+  ::syscall(SYS_prlimit64,0,RLIMIT_FSIZE,&fsize,nullptr);
+#else
+  ::setrlimit(RLIMIT_CPU,&cpu);
+  ::setrlimit(RLIMIT_CORE,&core);
+  ::setrlimit(RLIMIT_NOFILE,&files);
+  ::setrlimit(RLIMIT_FSIZE,&fsize);
+#endif
+  // Do not leak the X11 connection, LLM wake pipe, SQLite descriptors or any
+  // other host descriptors into the sandbox launcher or its child process.
+#if defined(SYS_close_range)
+  if(::syscall(SYS_close_range,3U,UINT32_MAX,0U)!=0)
+#endif
+  {
+   for(int fd=3;static_cast<rlim_t>(fd)<closeLimit;++fd)::close(fd);
+  }
+  ::execve(executable.c_str(),childArgv.data(),environ);
+  _exit(127);
+ }
+
+ const int forkError=errno;
+ ::close(outPipe[1]);
+ ::close(errPipe[1]);
+ if(pid<0){::close(outPipe[0]);::close(errPipe[0]);result.standardError=std::strerror(forkError);return result;}
+ ::setpgid(pid,pid);
+ nonblock(outPipe[0]);
+ nonblock(errPipe[0]);
+ bool outClosed=false,errClosed=false,done=false;
+ int status=0;
+ const auto start=std::chrono::steady_clock::now();
+ while(!done||!outClosed||!errClosed){
+  pollfd pfds[2]={{outPipe[0],POLLIN|POLLHUP,0},{errPipe[0],POLLIN|POLLHUP,0}};
+  ::poll(pfds,2,50);
+  if(!outClosed&&pfds[0].revents)readPipe(outPipe[0],result.standardOutput,outputLimit,outClosed);
+  if(!errClosed&&pfds[1].revents)readPipe(errPipe[0],result.standardError,outputLimit,errClosed);
+  if(!done){const pid_t waited=::waitpid(pid,&status,WNOHANG);if(waited==pid)done=true;else if(waited<0&&errno!=EINTR)done=true;}
+  if(std::chrono::steady_clock::now()-start>=std::chrono::milliseconds(std::max(1,timeoutMs))&&(!done||!outClosed||!errClosed)){
+   result.timedOut=true;
+   ::kill(-pid,SIGKILL);
+   if(!done){::kill(pid,SIGKILL);while(::waitpid(pid,&status,0)<0&&errno==EINTR){}}
+   break;
+  }
+ }
+ ::close(outPipe[0]);
+ ::close(errPipe[0]);
+ if(WIFEXITED(status))result.exitCode=WEXITSTATUS(status);
+ else if(WIFSIGNALED(status))result.exitCode=128+WTERMSIG(status);
+ if(result.timedOut)result.standardError+="\nSandbox process terminated after its time limit.";
+ return result;
 }
 }
