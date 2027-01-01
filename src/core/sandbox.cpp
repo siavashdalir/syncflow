@@ -46,7 +46,7 @@ const std::vector<std::string>& SandboxRunner::defaultAllowedPrograms(){static c
 bool SandboxRunner::isAvailable()const{const char* mode=std::getenv("SYNCFLOW_SANDBOX");if(mode&&std::string(mode)=="incus"){const char* name=std::getenv("SYNCFLOW_INCUS_INSTANCE");return name&&*name&&existsOnPath("incus");}return existsOnPath("bwrap");}
 std::string SandboxRunner::backendName()const{const char* mode=std::getenv("SYNCFLOW_SANDBOX");return(mode&&std::string(mode)=="incus")?"Incus":"bubblewrap";}
 SandboxResult SandboxRunner::run(const std::string& workspace,const std::string& program,const std::vector<std::string>& args,int timeoutMs,std::size_t outputLimit)const{
- SandboxResult fail;auto& allowed=defaultAllowedPrograms();if(program.empty()||program.find('/')!=std::string::npos||program.find('\\\\')!=std::string::npos||std::find(allowed.begin(),allowed.end(),program)==allowed.end()){fail.standardError="Program must be an allowlisted executable name, not a path.";return fail;}
+ SandboxResult fail;auto& allowed=defaultAllowedPrograms();if(program.empty()||program.find('/')!=std::string::npos||program.find('\\')!=std::string::npos||std::find(allowed.begin(),allowed.end(),program)==allowed.end()){fail.standardError="Program must be an allowlisted executable name, not a path.";return fail;}
  std::error_code ec;auto root=std::filesystem::canonical(workspace,ec);if(ec||!std::filesystem::is_directory(root)){fail.standardError="Workspace directory is unavailable.";return fail;}
  const char* mode=std::getenv("SYNCFLOW_SANDBOX");
  std::vector<std::string> environment={"PATH=/usr/bin:/bin","LANG=C.UTF-8","LC_ALL=C.UTF-8"};
