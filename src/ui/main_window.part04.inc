@@ -687,26 +687,38 @@ void MainWindow::saveEditorState() {
 
 void MainWindow::saveEditor(){
     if(activeFile_.empty()){status_="No file open.";return;}
-    std::string error;
-    if(!files_.writeFile(activeFile_,editor_.text(),&error))status_="Save failed: "+error;
-    else{
-        editor_.markSaved();
-        editorBaseContent_=editor_.text();
-        editorRecoveryStateId_=editor_.stateId();
-        editorRecoveryPending_=false;
-        std::string recoveryError;
-        if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
-            if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
-                status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
-            else { editorRecoveryPath_.clear(); editorRecoveryConflict_=false; }
-        }else{
-            editorRecoveryConflict_=true;
-            status_="Saved "+activeFile_+"; recovery snapshot for "+editorRecoveryPath_+" was retained.";
-        }
-        refreshFileList();
-        if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+    if(!editor_.isDirty()){
+        status_="No unsaved changes in "+activeFile_;
         saveEditorState();
+        canvas_->invalidate_all();
+        return;
     }
+    std::string error;
+    if(!files_.writeFileIfUnchanged(activeFile_,editor_.text(),editorBaseContent_,true,&error)){
+        if(error.rfind("Proposal is stale:",0)==0){
+            editorConflict_=true;
+            status_="File changed outside SyncFlow. Reload, explicitly overwrite, or keep editing.";
+        }else status_="Save failed: "+error;
+        canvas_->invalidate_all();
+        return;
+    }
+    editorConflict_=false;
+    editor_.markSaved();
+    editorBaseContent_=editor_.text();
+    editorRecoveryStateId_=editor_.stateId();
+    editorRecoveryPending_=false;
+    std::string recoveryError;
+    if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
+        if(!store_.clearEditorRecovery(&recoveryError)&&!recoveryError.empty())
+            status_="Saved "+activeFile_+" but could not clear recovery snapshot: "+recoveryError;
+        else { editorRecoveryPath_.clear(); editorRecoveryConflict_=false; status_="Saved "+activeFile_; }
+    }else{
+        editorRecoveryConflict_=true;
+        status_="Saved "+activeFile_+"; recovery snapshot for "+editorRecoveryPath_+" was retained.";
+    }
+    refreshFileList();
+    if(fileListTruncated_)status_+=" | File listing truncated; see .syncflowignore.";
+    saveEditorState();
     canvas_->invalidate_all();
 }
 void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDirtyPrompt){
