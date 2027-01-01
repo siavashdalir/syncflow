@@ -33,6 +33,9 @@ public:
     bool createCommandApproval(const CommandApprovalRecord& approval, std::string* error = nullptr);
     bool resolveCommandApproval(const std::string& approvalId, const std::string& decision,
                                 std::int64_t decidedAt, std::string* error = nullptr);
+    bool completeCommandExecution(const std::string& approvalId, int exitCode, bool timedOut,
+                                  const std::string& standardOutput, const std::string& standardError,
+                                  std::int64_t completedAt, std::string* error = nullptr);
     std::vector<CommandApprovalRecord> loadCommandApprovals(const std::string& runId,
                                                              std::string* error = nullptr) const;
     bool saveAppState(const std::string& key, const std::string& value, std::string* error = nullptr);
