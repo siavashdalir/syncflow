@@ -1,11 +1,25 @@
 #include "syncflow/core/chat_store.hpp"
 #include <ctime>
+#include <cstdint>
+#include <iomanip>
 #include <sstream>
 
 namespace syncflow {
 namespace {
 void err(std::string* out, sqlite3* db, const char* prefix) {
     if (out) *out = std::string(prefix) + (db ? sqlite3_errmsg(db) : "database unavailable");
+}
+std::string projectIdForPath(const std::string& path) {
+    std::uint64_t first = 1469598103934665603ULL;
+    std::uint64_t second = 1099511628211ULL;
+    for (unsigned char ch : path) {
+        first = (first ^ ch) * 1099511628211ULL;
+        second = (second ^ static_cast<std::uint64_t>(ch + 37U)) * 14029467366897019727ULL;
+    }
+    std::ostringstream id;
+    id << "project-" << std::hex << std::setfill('0') << std::setw(16) << first
+       << std::setw(16) << second;
+    return id.str();
 }
 bool exec(sqlite3* db, const char* sql, std::string* error, const char* prefix) {
     char* message = nullptr;
@@ -295,6 +309,90 @@ bool ChatStore::ensureSchema(std::string* error) {
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
     return true;
 }
+bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* projectId,
+                              std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (canonicalRoot.empty()) { if (error) *error = "Project root path must not be empty."; return false; }
+    Transaction transaction(db_);
+    if (!transaction.active) { err(error, db_, "Project registry transaction failed: "); return false; }
+
+    std::string id;
+    {
+        Statement q(db_, "SELECT id FROM projects WHERE root_path=?");
+        if (!q.ok() || !q.text(1, canonicalRoot)) {
+            err(error, db_, "Find project by root path failed: "); return false;
+        }
+        const int rc = sqlite3_step(q.p);
+        if (rc == SQLITE_ROW) id = col(q.p, 0);
+        else if (rc != SQLITE_DONE) { err(error, db_, "Read project registry failed: "); return false; }
+    }
+
+    const std::int64_t timestamp = now();
+    if (!id.empty()) {
+        Statement update(db_, "UPDATE projects SET last_opened_at=? WHERE id=?");
+        if (!update.ok() || sqlite3_bind_int64(update.p, 1, timestamp) != SQLITE_OK ||
+            !update.text(2, id) || sqlite3_step(update.p) != SQLITE_DONE) {
+            err(error, db_, "Update project last-opened time failed: "); return false;
+        }
+    } else {
+        auto scalarCount = [&](const char* sql, std::int64_t* count) -> bool {
+            Statement q(db_, sql);
+            if (!q.ok() || sqlite3_step(q.p) != SQLITE_ROW) return false;
+            *count = sqlite3_column_int64(q.p, 0);
+            return true;
+        };
+        std::int64_t otherProjects = 0, legacyGroups = 0, legacyChats = 0;
+        if (!scalarCount("SELECT COUNT(*) FROM projects WHERE id<>'default'", &otherProjects) ||
+            !scalarCount("SELECT COUNT(*) FROM chat_groups WHERE project_id='default'", &legacyGroups) ||
+            !scalarCount("SELECT COUNT(*) FROM chats WHERE project_id='default'", &legacyChats)) {
+            err(error, db_, "Inspect legacy project data failed: "); return false;
+        }
+        const bool migrateLegacy = otherProjects == 0 && (legacyGroups != 0 || legacyChats != 0);
+        if (otherProjects == 0 && !migrateLegacy) {
+            id = "default";
+            Statement update(db_, "UPDATE projects SET root_path=?,display_name=?,last_opened_at=? WHERE id='default'");
+            if (!update.ok() || !update.text(1, canonicalRoot) || !update.text(2, canonicalRoot) ||
+                sqlite3_bind_int64(update.p, 3, timestamp) != SQLITE_OK || sqlite3_step(update.p) != SQLITE_DONE) {
+                err(error, db_, "Assign legacy default project root failed: "); return false;
+            }
+        } else {
+            id = projectIdForPath(canonicalRoot);
+            for (int suffix = 1;; ++suffix) {
+                Statement collision(db_, "SELECT root_path FROM projects WHERE id=?");
+                if (!collision.ok() || !collision.text(1, id)) {
+                    err(error, db_, "Check project ID collision failed: "); return false;
+                }
+                const int rc = sqlite3_step(collision.p);
+                if (rc == SQLITE_DONE) break;
+                if (rc != SQLITE_ROW) { err(error, db_, "Read project ID collision failed: "); return false; }
+                if (col(collision.p, 0) == canonicalRoot) break;
+                id = projectIdForPath(canonicalRoot) + "-" + std::to_string(suffix);
+            }
+            Statement insert(db_, "INSERT INTO projects(id,root_path,display_name,created_at,last_opened_at) "
+                                  "VALUES(?,?,?,?,?)");
+            if (!insert.ok() || !insert.text(1, id) || !insert.text(2, canonicalRoot) ||
+                !insert.text(3, canonicalRoot) || sqlite3_bind_int64(insert.p, 4, timestamp) != SQLITE_OK ||
+                sqlite3_bind_int64(insert.p, 5, timestamp) != SQLITE_OK || sqlite3_step(insert.p) != SQLITE_DONE) {
+                err(error, db_, "Create project registry entry failed: "); return false;
+            }
+            if (migrateLegacy) {
+                for (const char* table : {"chat_groups", "chats", "agent_runs"}) {
+                    const std::string sql = std::string("UPDATE ") + table + " SET project_id=? WHERE project_id='default'";
+                    Statement move(db_, sql.c_str());
+                    if (!move.ok() || !move.text(1, id) || sqlite3_step(move.p) != SQLITE_DONE) {
+                        err(error, db_, "Move legacy data into first project failed: "); return false;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!transaction.commit()) { err(error, db_, "Project registry commit failed: "); return false; }
+    activeProjectId_ = id;
+    if (projectId) *projectId = id;
+    return true;
+}
+
 std::vector<ChatGroup> ChatStore::loadGroups(std::string* error) const {
     std::vector<ChatGroup> groups;
     if (!db_) { if (error) *error = "Database is not open."; return groups; }
