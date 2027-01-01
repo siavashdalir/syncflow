@@ -15,7 +15,7 @@ The editor tracks dirty state across edits, undo and redo. File navigation and w
 
 ## Project switching
 
-The native recent-project dropdown only selects roots already recorded in the local project registry. It refuses to switch while an agent request or command/file approval is active, saves the current chat draft before changing roots, and prompts before discarding a dirty editor buffer. New roots are currently selected through the `SYNCFLOW_WORKSPACE` environment variable; the switcher does not accept arbitrary model-provided paths.
+The native recent-project dropdown only selects roots already recorded in the local project registry. It refuses to switch while an agent request or command/file approval is active, saves the current chat draft before changing roots, and prompts before discarding a dirty editor buffer. New roots can be selected by entering an absolute directory path in the native project dropdown or through `SYNCFLOW_WORKSPACE` at startup; the switcher does not accept model-provided paths. The selected directory is canonicalized and opened through FileService before its project identity is registered.
 
 ## Project data isolation
 
