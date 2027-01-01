@@ -85,6 +85,12 @@ struct CommandApprovalRecord {
     std::int64_t decidedAt = 0;
     std::int64_t completedAt = 0;
 };
+struct ProjectEditorState {
+    std::string activeFile;
+    std::int64_t caretOffset = 0;
+    std::int64_t scrollLine = 0;
+    std::int64_t updatedAt = 0;
+};
 struct WriteProposalRecord {
     std::string id;
     std::string runId;
