@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `8b37039814fec13ecb33860eaf6d54f6cad9d43b`
+**Latest repository head inspected:** `ddf763db50de4d8439080791f9f188524b77af72`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -647,14 +647,14 @@ Verified project persistence and recent-project switching commits:
 >
 > Repository: `https://github.com/siavashdalir/syncflow`  
 > Branch: `main`  
-> Last handout head: `0aa5d0aa8bf35b8131ef611ad78cab7af031569c`
+> Last handout head: `ddf763db50de4d8439080791f9f188524b77af72`
 >
 > Continue implementation-first until the full roadmap is implemented. Do not stop at planning, and do not let unavailable CI or test infrastructure block safe progress. Use engineering judgment for routine decisions, add focused regression tests, inspect failure paths and security implications, and never claim an unrun test or unobserved CI result passed. Work directly on `main`; do not create branches or PRs unless explicitly requested.
 >
 > Current focus:
 > 1. Confirm the CI result for the recent-project dropdown head `d71813018150748e72e9dc27d3d171185492cb4c`. Run `53170698907` passed the monotonic recency fix, and run `53170983806` passed the dropdown/Escape code head. Next, validate the absolute-path input and implement a graphical directory browser, workspace relinking and project trust/overview.
 > 2. Finish the project experience: validate the dropdown's absolute-path input, add a graphical directory browser, project trust state and overview, and implement safe workspace relinking. Preserve Save/Discard/Cancel editor protection and durable draft-save failure handling.
-> 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; durable multi-proposal review queue with file hashes and stale approval checks; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence.
+> 3. Continue remaining Phase 0 work: historical-v1 migration fixture and rollback coverage; durable multi-proposal review queue with base revision checks; complete command risk policy; FileService race stress tests; process launch/cancellation stress tests; Incus remote cancellation and artifact persistence. Extend editor recovery beyond one buffer per project and add external-change detection.
 > 4. Continue Phases 1–6 in dependency order, including provider adapters, context engine, editor intelligence, sandbox/Git broker, module permissions, accessibility/localization, packaging and release validation.
 >
 > At every substantial milestone, update README, `docs/ARCHITECTURE.md` and `docs/SECURITY.md` in place where relevant; commit coherent changes directly to `main`; update this same root handout, removing only completed roadmap items; record exact commit IDs and validation evidence; and rewrite this embedded next-chat prompt for the following chat. Never create a parallel handout, changelog or session log.
