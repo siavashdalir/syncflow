@@ -80,12 +80,16 @@
 
     void click(int x, int y) {
         if (!owner_) return;
-        if(y>=height_-18&&(owner_->pendingClose_||!owner_->pendingOpenPath_.empty())){
+        if(y>=height_-18&&(owner_->pendingClose_||!owner_->pendingOpenPath_.empty()||!owner_->pendingProjectPath_.empty())){
             if(x>width_-220&&x<width_-160){
                 owner_->saveEditor();
                 if(!owner_->editor_.isDirty()){
                     if(owner_->pendingClose_){owner_->pendingClose_=false;owner_->running_=false;}
-                    else{
+                    else if(!owner_->pendingProjectPath_.empty()){
+                        const std::string path=owner_->pendingProjectPath_;
+                        owner_->pendingProjectPath_.clear();
+                        owner_->switchProject(path,true);
+                    }else{
                         const std::string path=owner_->pendingOpenPath_;
                         const bool textOverride=owner_->pendingOpenTextOverride_;
                         owner_->pendingOpenPath_.clear();owner_->pendingOpenTextOverride_=false;
@@ -94,14 +98,18 @@
                 }
             }else if(x>width_-150&&x<width_-80){
                 if(owner_->pendingClose_){owner_->pendingClose_=false;owner_->running_=false;}
-                else{
+                else if(!owner_->pendingProjectPath_.empty()){
+                    const std::string path=owner_->pendingProjectPath_;
+                    owner_->pendingProjectPath_.clear();
+                    owner_->switchProject(path,true);
+                }else{
                     const std::string path=owner_->pendingOpenPath_;
                     const bool textOverride=owner_->pendingOpenTextOverride_;
                     owner_->pendingOpenPath_.clear();owner_->pendingOpenTextOverride_=false;
                     owner_->openFile(path,textOverride,true);
                 }
             }else if(x>width_-78){
-                owner_->pendingClose_=false;owner_->pendingOpenPath_.clear();owner_->pendingOpenTextOverride_=false;
+                owner_->pendingClose_=false;owner_->pendingOpenPath_.clear();owner_->pendingProjectPath_.clear();owner_->pendingOpenTextOverride_=false;
                 owner_->status_="Unsaved changes retained; action cancelled.";
                 owner_->canvas_->invalidate_all();
             }
