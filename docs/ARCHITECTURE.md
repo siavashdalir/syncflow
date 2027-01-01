@@ -33,7 +33,7 @@ The initial Gemini adapter uses one normalized internal tool loop:
 
 1. `read_file(path)` reads a project-relative text file through `FileService`.
 2. `propose_write_file(path, content, reason)` validates a project-relative destination and presents a proposal. Only an explicit user approval calls `FileService::writeFile`.
-3. `run_command(program, arguments)` runs an allowlisted executable in the configured sandbox backend. Arguments are passed individually; SyncFlow does not concatenate an agent-supplied shell string.
+3. `run_command(program, arguments)` creates a command-approval event and blocks the LLM worker on a condition variable. The UI displays the exact executable and argument vector and must explicitly Allow or Deny the pending request. Only an allowed request reaches `SandboxRunner`; denial and cancellation return a tool error to the model. Arguments are passed individually; SyncFlow does not concatenate an agent-supplied shell string.
 
 The Gemini API key is read from the environment. Model aliases are mapped to configured model IDs. A long-running network request is cancellable via libcurl's transfer-progress callback.
 
