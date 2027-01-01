@@ -81,9 +81,9 @@ int main() {
     assert(!files.readFile("../etc/passwd", &error));
     assert(files.writeFile("b.txt", "updated", &error));
     // Existing executable/source permissions survive atomic replacement.
-    { std::ofstream f(temp / "tool.sh"); f << "#!/bin/sh\\nexit 0\\n"; }
+    { std::ofstream f(temp / "tool.sh"); f << "#!/bin/sh\nexit 0\n"; }
     assert(::chmod((temp / "tool.sh").c_str(), 0755) == 0);
-    assert(files.writeFile("tool.sh", "#!/bin/sh\\nexit 1\\n", &error));
+    assert(files.writeFile("tool.sh", "#!/bin/sh\nexit 1\n", &error));
     struct stat toolStat{};
     assert(::stat((temp / "tool.sh").c_str(), &toolStat) == 0);
     assert((toolStat.st_mode & 0777) == 0755);
