@@ -635,7 +635,7 @@ int main() {
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 4);
+    assert(sqlite3_column_int(schemaVersion, 0) == 5);
     sqlite3_finalize(schemaVersion);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -661,7 +661,7 @@ int main() {
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 4);
+    assert(sqlite3_column_int(schemaVersion, 0) == 5);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* riskColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
@@ -694,7 +694,7 @@ int main() {
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 4);
+    assert(sqlite3_column_int(schemaVersion, 0) == 5);
     sqlite3_finalize(schemaVersion);
     sqlite3_stmt* executionColumn = nullptr;
     assert(sqlite3_prepare_v2(rawDb,
