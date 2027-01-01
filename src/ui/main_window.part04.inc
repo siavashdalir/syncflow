@@ -40,7 +40,7 @@ bool MainWindow::initialize() {
     std::string dbErr;
     std::string recoveryNotice;
     if (!store_.open(databasePath(), &dbErr)) {
-        std::fprintf(stderr, "SyncFlow database error: %s\\n", dbErr.c_str());
+        std::fprintf(stderr, "SyncFlow database error: %s\n", dbErr.c_str());
         return false;
     } else {
         const std::string lockPath = databasePath() + ".lock";
