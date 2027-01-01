@@ -19,6 +19,23 @@
         c.fill_rect(0, 0, width_, height_, t.window_bg);
         if (chatFullscreen_) { drawFullscreenChat(c); if(owner_->hasPendingCommand_)drawCommandApproval(c); return; }
 
+        if (projectMenuOpen_ && y >= 38) {
+            const int menuX = 88, menuY = 38, menuW = 380, titleH = 27, rowH = 43;
+            const int maxRows = std::max(1, (height_ - 110) / rowH);
+            const int rows = std::min<int>((int)projectMenuItems_.size(), maxRows);
+            if (x >= menuX && x < menuX + menuW && y >= menuY + titleH &&
+                y < menuY + titleH + rows * rowH) {
+                const int index = (y - menuY - titleH) / rowH;
+                if (index >= 0 && index < rows) {
+                    const std::string path = projectMenuItems_[(std::size_t)index].second;
+                    projectMenuOpen_ = false;
+                    owner_->switchProject(path);
+                    owner_->canvas_->invalidate_all();
+                    return;
+                }
+            }
+            projectMenuOpen_ = false;
+        }
         const int topBar = 38;
         const int statusHeight = 18;
         int chatHeight = chatUndocked_ ? 262 + statusHeight : 58 + statusHeight;
@@ -27,6 +44,7 @@
         drawWorkspace(c, topBar, workBottom - topBar);
         if (chatUndocked_) drawUndockedChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
         else drawFloatingChat(c, workBottom, std::max(0, height_ - statusHeight - workBottom));
+        drawProjectMenu(c);
         drawStatus(c, height_ - 18);
         if(owner_->hasPendingCommand_)drawCommandApproval(c);
     }
