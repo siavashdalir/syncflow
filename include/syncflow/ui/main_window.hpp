@@ -30,6 +30,7 @@ private:
     void createGroup();
     void createChat(const std::string& groupId);
     void approveWrite(bool approved);
+    void approveCommand(bool approved);
     std::string databasePath() const;
     Display* display_ = nullptr;
     Window window_ = 0;
@@ -47,8 +48,10 @@ private:
     std::string activeGroupId_, activeChatId_, activeFile_, status_;
     std::string modelAlias_ = "hydrogen", thinkLevel_ = "medium", pendingChatId_;
     std::string pendingPath_, pendingContent_, pendingOldContent_, pendingReason_;
+    int pendingCommandId_ = -1;
+    std::string pendingCommandText_;
     std::vector<std::string> attachedFiles_, fileList_;
-    bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false;
+    bool running_ = false, llmBusy_ = false, hasPendingWrite_ = false, hasPendingCommand_ = false;
     bool draftDirty_ = false;
     long long draftDeadlineMs_ = 0;
     int width_ = 1500, height_ = 950;
