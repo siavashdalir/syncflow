@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `37bc2946b7d68c49c9252ec9067ed31fad2ade09`
+**Latest repository head inspected:** `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,7 +23,7 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `37bc2946b7d68c49c9252ec9067ed31fad2ade09`.
+- Latest commit at handoff: `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
 - GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
@@ -395,18 +395,23 @@ All commits are on `main`:
 | `ae3c685bf27143d823fc0abd182340f63fd39d04` | Document exclusive database lock and interrupted-state recovery |
 | `982e9a89beae114e2fb20735d21c8f7daeafbe06` | Document single-instance lock and interrupted-run recovery |
 | `37bc2946b7d68c49c9252ec9067ed31fad2ade09` | Fail startup when interrupted-run recovery cannot be committed |
+| `5c1959108628066d9b6f54d5c091bd046b1a061d` | Declare the database instance lock descriptor in MainWindow |
+| `ae80747d9ff93d50fcd68a6e5ac08e20fed06c8c` | Fix embedded-NUL path validation character literal |
+| `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2` | Keep regression assertions enabled in Release test builds |
 | `2512530ae9096ffeb5006f0b2261898dace0832b` | Record successful CI validation of latest security and execution audit batch |
 
 ## 5. Validation state
 
-**Current batch: cancellation CI-validated; startup recovery pending.**
+**Current batch: startup recovery requires a corrected build rerun.**
 
-- GitHub Actions run #147 / ID `53167526375` passed Configure, Build and Test for commit `480423218b4a4fc39e39fc46821fca019a9c6d0e`, including process-group cancellation, native Cancel control, cancellation persistence and the fake-launcher cancellation test.
-- GitHub Actions run #148 / ID `53167585948` passed Configure, Build and Test for commit `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7`, including cancellation result messaging.
-- GitHub Actions run #166 / ID `53167867869` was observed in progress for commit `723331986c9fafbc2c87f3f9504b4c2b9818e957`; no result is available yet. This run includes the initial startup recovery and single-instance lock implementation, but not the final fail-closed recovery branch commit `37bc2946b7d68c49c9252ec9067ed31fad2ade09`.
-- No local build/test was run. Do not claim startup recovery or lock changes passed until CI completes for the latest head.
+- GitHub Actions run #147 / ID `53167526375` passed Configure, Build and Test for commit `480423218b4a4fc39e39fc46821fca019a9c6d0e`, including process-group cancellation and its regression test.
+- GitHub Actions run #148 / ID `53167585948` passed Configure, Build and Test for commit `a688d105b6abd4ad91e95a0dce72eb8ee9d97aa7`.
+- GitHub Actions run #166 / ID `53167867869` **failed during Build** for commit `723331986c9fafbc2c87f3f9504b4c2b9818e957`. The concrete error was that `MainWindow::instanceLockFd_` had been used but not declared in the class. Tests were skipped.
+- The same build exposed a multi-character literal in `FileService::badRelative()` (`'\\0'` instead of the NUL character literal `'\0'`); this has been corrected.
+- The missing member declaration has been added, and `tests/test_core.cpp` now undefines `NDEBUG` before including `<cassert>`. This fixes a pre-existing validation flaw where Release CI silently compiled out every `assert`, including test operations embedded in assertions.
+- Corrective commits are on `main` through `527742d12e81ff5a1c8e3bb8fa080327c6c2d0a2`. A workflow run for that exact head has not yet been returned. Do not claim startup recovery or the corrected test suite passed.
 
-The consolidated validation should still be repeated against the final release candidate. Continue implementation in parallel; unavailable CI must not block dependency-safe roadmap work. Prioritize startup recovery tests and lock behavior, crash-safe worker-side result persistence, Incus cancellation verification, artifact capture, a complete historical-v1 fixture, LLM/UI approval lifecycle tests, Xlive runtime, `openat2` compatibility, parent-symlink stress and the documented opened-directory relocation race.
+The next validation must build and run CTest on the latest head. Inspect the complete build and test output, fix all failures, and do not remove the assertion fix. Continue implementation in parallel only where it does not depend on the broken recovery path; the failed build is a priority to resolve.
 
 ## 6. Remaining roadmap — completed items removed
 
