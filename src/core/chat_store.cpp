@@ -169,7 +169,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 7;
+    constexpr int latestVersion = 8;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -357,9 +357,45 @@ bool ChatStore::ensureSchema(std::string* error) {
             !exec(db_, "PRAGMA user_version=7", error, "SQLite schema v7 version update failed: ")) return false;
     }
 
+    // Version 8 records explicit trust for each project root.
+    if (currentVersion < 8) {
+        if (!exec(db_, "ALTER TABLE projects ADD COLUMN trust_state TEXT NOT NULL DEFAULT 'trusted' "
+                       "CHECK(trust_state IN ('trusted','untrusted'))",
+                  error, "SQLite schema v8 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=8", error, "SQLite schema v8 version update failed: ")) return false;
+    }
+
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
     return true;
 }
+bool ChatStore::activeProjectTrusted(std::string* error) const {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    Statement q(db_, "SELECT trust_state FROM projects WHERE id=?");
+    if (!q.ok() || !q.text(1, activeProjectId_)) {
+        err(error, db_, "Read active project trust state failed: "); return false;
+    }
+    const int rc = sqlite3_step(q.p);
+    if (rc != SQLITE_ROW) {
+        if (error) *error = "Active project is not registered.";
+        return false;
+    }
+    return col(q.p, 0) == "trusted";
+}
+
+bool ChatStore::setActiveProjectTrusted(bool trusted, std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    Statement q(db_, "UPDATE projects SET trust_state=? WHERE id=?");
+    if (!q.ok() || !q.text(1, trusted ? "trusted" : "untrusted") ||
+        !q.text(2, activeProjectId_) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Update active project trust state failed: "); return false;
+    }
+    if (sqlite3_changes(db_) != 1) {
+        if (error) *error = "Active project is not registered.";
+        return false;
+    }
+    return true;
+}
+
 bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* projectId,
                               std::string* error) {
     if (!db_) { if (error) *error = "Database is not open."; return false; }
@@ -421,8 +457,8 @@ bool ChatStore::ensureProject(const std::string& canonicalRoot, std::string* pro
                 if (col(collision.p, 0) == canonicalRoot) break;
                 id = projectIdForPath(canonicalRoot) + "-" + std::to_string(suffix);
             }
-            Statement insert(db_, "INSERT INTO projects(id,root_path,display_name,created_at,last_opened_at) "
-                                  "VALUES(?,?,?,?,MAX(?,COALESCE((SELECT MAX(last_opened_at)+1 FROM projects),?)))");
+            Statement insert(db_, "INSERT INTO projects(id,root_path,display_name,created_at,last_opened_at,trust_state) "
+                                  "VALUES(?,?,?,?,MAX(?,COALESCE((SELECT MAX(last_opened_at)+1 FROM projects),?)),'untrusted')");
             if (!insert.ok() || !insert.text(1, id) || !insert.text(2, canonicalRoot) ||
                 !insert.text(3, canonicalRoot) || sqlite3_bind_int64(insert.p, 4, timestamp) != SQLITE_OK ||
                 sqlite3_bind_int64(insert.p, 5, timestamp) != SQLITE_OK ||
