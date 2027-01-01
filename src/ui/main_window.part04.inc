@@ -165,6 +165,7 @@ void MainWindow::handleLlmEvents() {
                     store_.resolveCommandApproval(pendingApprovalId_, "cancelled",
                                                   (std::int64_t)time(nullptr), nullptr);
                     pendingApprovalId_.clear();
+                    activeApprovalId_.clear();
                     pendingCommandId_ = -1;
                     pendingCommandArgs_.clear();
                     pendingCommandClassification_ = CommandClassification{};
@@ -213,6 +214,7 @@ void MainWindow::handleLlmEvents() {
                 status_ = "Command denied because its approval record could not be persisted: " + persistenceError;
             } else {
                 pendingApprovalId_ = approval.id;
+                activeApprovalId_ = approval.id;
                 pendingCommandId_ = event.commandId;
                 pendingCommandText_ = event.text;
                 pendingCommandProgram_ = event.program;
@@ -221,6 +223,23 @@ void MainWindow::handleLlmEvents() {
                 hasPendingCommand_ = true;
                 recordRunEvent("command_approval_requested", approval.id + " " + event.text);
                 status_ = event.text + " — inspect and approve or reject in the status bar.";
+            }
+        } else if (event.type == LlmEventType::CommandResult) {
+            if (!activeApprovalId_.empty()) {
+                std::string persistenceError;
+                if (!store_.completeCommandExecution(activeApprovalId_, event.exitCode, event.timedOut,
+                                                      event.standardOutput, event.standardError,
+                                                      (std::int64_t)time(nullptr), &persistenceError)) {
+                    status_ = "Command ran, but its result could not be persisted: " + persistenceError;
+                    recordRunEvent("command_result_persistence_failed", persistenceError);
+                } else {
+                    const std::string summary = event.program + " exit=" + std::to_string(event.exitCode) +
+                        (event.timedOut ? " timed_out" : "");
+                    recordRunEvent("command_execution_result", summary);
+                }
+                activeApprovalId_.clear();
+            } else {
+                recordRunEvent("unmatched_command_result", event.program);
             }
         } else if (event.type == LlmEventType::Response) {
             Chat* chat = nullptr;
@@ -270,6 +289,7 @@ void MainWindow::approveCommand(bool yes) {
     } else if (accepted) {
         recordRunEvent("command_approval_decided", approvalId + " " + decision);
         status_ = yes ? "Command approved; executing in sandbox." : "Command rejected; model will be informed.";
+        if (!yes) activeApprovalId_.clear();
     } else {
         status_ = "Command approval is no longer pending.";
     }
