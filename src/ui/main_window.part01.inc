@@ -90,7 +90,7 @@
             if(x>width_-220&&x<width_-160){
                 owner_->saveEditor();
                 if(!owner_->editor_.isDirty()){
-                    if(owner_->pendingClose_){owner_->store_.clearEditorRecovery(nullptr);owner_->editorRecoveryPath_.clear();owner_->pendingClose_=false;owner_->running_=false;}
+                    if(owner_->pendingClose_){owner_->pendingClose_=false;owner_->running_=false;}
                     else if(!owner_->pendingProjectPath_.empty()){
                         const std::string path=owner_->pendingProjectPath_;
                         owner_->pendingProjectPath_.clear();
