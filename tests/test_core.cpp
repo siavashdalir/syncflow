@@ -393,7 +393,7 @@ int main() {
     fs::remove(v2Path);
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_exec(rawDb,
-        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY); PRAGMA user_version=2;",
+        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY,decision TEXT NOT NULL DEFAULT 'pending'); PRAGMA user_version=2;",
         nullptr, nullptr, nullptr) == SQLITE_OK);
     sqlite3_close(rawDb);
     rawDb = nullptr;
