@@ -172,16 +172,17 @@ int main() {
     assert(store.createRun(run, &error));
     RunEventRecord event;
     event.runId = run.id;
+    event.sequence = 0;
+    event.eventType = "run_started";
+    event.payload = "{}";
+    event.createdAt = 100;
+    assert(store.appendRunEvent(event, &error));
     event.sequence = 1;
     event.eventType = "assistant_progress";
     event.payload = "Working";
     event.createdAt = 101;
     assert(store.appendRunEvent(event, &error));
-    event.sequence = 0;
-    event.eventType = "run_started";
-    event.payload = "{}";
-    assert(store.appendRunEvent(event, &error));
-    assert(!store.appendRunEvent(event, &error)); // Sequence numbers are unique per run.
+    assert(!store.appendRunEvent(event, &error)); // Events must append at the next sequence.
     auto events = store.loadRunEvents(run.id, &error);
     assert(events.size() == 2);
     assert(events[0].sequence == 0 && events[0].eventType == "run_started");
@@ -207,7 +208,9 @@ int main() {
     approvals = store.loadCommandApprovals(run.id, &error);
     assert(approvals.size() == 1 && approvals.front().decision == "allowed");
     assert(approvals.front().decidedAt == 103);
+    assert(store.updateRun(run.id, "running", 103, "", &error));
     assert(store.updateRun(run.id, "completed", 104, "", &error));
+    assert(!store.updateRun(run.id, "running", 105, "", &error)); // Terminal runs cannot restart.
     assert(!store.updateRun(run.id, "unknown", 105, "", &error));
     auto savedRun = store.loadRun(run.id, &error);
     assert(savedRun && savedRun->status == "completed");
