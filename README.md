@@ -86,10 +86,10 @@ The Incus instance must already mount the selected project at `/workspace` and c
 
 ## Storage
 
-- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations; version 2 includes durable run/event/command-approval storage tables, not yet wired into the live approval flow)
+- SQLite: `${XDG_DATA_HOME:-$HOME/.local/share}/syncflow/syncflow.sqlite` (ordered schema migrations; version 2 includes durable run/event/command-approval tables and `ChatStore` persistence APIs, not yet wired into the live LLM approval flow)
 - Project files: beneath the selected `SYNCFLOW_WORKSPACE` root.
 - API key: process environment only.
 
 ## Validation status
 
-The initial security and persistence baseline passed GitHub Actions run #19 (run ID `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`). Subsequent command-approval and descriptor-anchored file-service changes have been committed to `main`, but have **not yet been validated by a new CI run**. Run the full CMake build and CTest suite against the current `main` head before relying on these changes. Interactive X11 behavior and the configured Incus security profile also require runtime validation.
+The initial security and persistence baseline passed GitHub Actions run #19 (run ID `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`). Subsequent command-approval, descriptor-anchored file-service, SQLite v2 migration and durable run/approval persistence changes have been committed to `main`, but have **not yet been validated by a new CI run or local build**. Focused regression tests have been added for migration and persistence behavior but have not been executed. Run the full CMake build and CTest suite against the current `main` head during consolidated validation. Interactive X11 behavior and the configured Incus security profile also require runtime validation.
