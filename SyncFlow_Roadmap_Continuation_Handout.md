@@ -3,7 +3,7 @@
 **Prepared:** 2027-01-01  
 **Repository:** https://github.com/siavashdalir/syncflow  
 **Branch:** `main`  
-**Latest repository head inspected:** `6f93b944bcb6acdada07b7ad5edc214598929049`
+**Latest repository head inspected:** `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f`
 **Handout publication:** added at the repository root as `SyncFlow_Roadmap_Continuation_Handout.md`; the inspected `main` branch did not previously contain this path.  
 **Previous verified CI baseline:** run #19 / `53162545413`, commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`  
 **Original roadmap:** `SyncFlow_Product_Review_and_Roadmap(1).md`
@@ -23,11 +23,11 @@ Preserve the native C++17/Xlib/Cairo/PangoCairo/Xlive direction. Do not introduc
 ## 2. Verified repository state
 
 - Only `main` was returned by the GitHub branch search.
-- Latest commit at handoff: `6f93b944bcb6acdada07b7ad5edc214598929049`.
+- Latest commit at handoff: `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f`.
 - All implementation and documentation changes in this batch were committed directly to `main`.
 - Previous baseline CI run #19 (`53162545413`) passed Build and Test for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions lookup for the current head returned no push workflow run; combined commit status was empty. **This batch is not CI-validated.**
-- No local checkout/build environment was available. The newly added migration tests have not been executed; do not claim compilation or tests passed.
+- GitHub Actions run #70 (ID `53166074725`) was observed in progress for an earlier code commit in this batch; the final documentation head has not yet been checked for a completed run. No passing result is claimed.
+- No local checkout/build environment was available. The newly added migration, run persistence and UI integration tests have not been executed; do not claim compilation or tests passed.
 
 ## 3. Work implemented in this batch
 
@@ -110,10 +110,20 @@ Changes:
 - `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `README.md`
   - Documented schema v2 and explicitly stated that the new durable tables are not yet connected to the in-memory LLM approval flow.
 
+Implementation details:
+- `include/syncflow/core/types.hpp` now defines durable run, event and command-approval records.
+- `include/syncflow/core/chat_store.hpp` and `src/core/chat_store.cpp` expose create/update/load run operations, ordered event append/load, and command approval create/resolve/load.
+- Run transitions cannot move backward from terminal states. Event writes require the next sequence number and are serialized in a transaction. A command approval can be resolved only once from `pending`.
+- `src/core/llm_client.cpp` now accepts a pre-release callback; the native UI uses it to persist the approval decision before waking the model worker.
+- `src/ui/main_window.part04.inc` creates a durable run before sending the model request, records lifecycle events, persists the exact command argv/workspace/backend, and fails closed by denying a command if approval persistence fails.
+- Cancellation marks a pending approval and active run as cancelled.
+
 Important limitations:
-- Run/event/approval persistence APIs and LLM/UI integration are not implemented yet. The new tables are schema foundations, not an active audit trail.
+- Command execution exit status, stdout/stderr, timeout and artifact records are not yet appended to the durable run timeline.
+- Project IDs are not yet backed by a stable project registry; current run records retain the chat ID and leave project ID empty.
 - The v1 migration test uses a minimal v1-shaped database; add a fixture based on the complete historical v1 schema before considering migration compatibility fully verified.
 - Backup/restore and migration interruption/recovery testing remain outstanding.
+- Dedicated LLM/UI approval lifecycle tests and runtime UI checks remain outstanding.
 - No build or test was executed in this session.
 
 
@@ -153,17 +163,34 @@ All commits are on `main`:
 | `3ef0346592480831a1c67fd86964530d98acba7a` | Update SyncFlow persistence schema status |
 | `ae773b4e2594b4370124c73a21e862f91401c0ad` | Close failed database opens and release migration version query |
 | `6f93b944bcb6acdada07b7ad5edc214598929049` | Cover rollback of failed database migrations |
+| `1a7166e2f16714ac29ce9d6b885b9e6275439043` | Add durable agent run and command approval record types |
+| `2faca7656b299d27772c990c1c09c950448c5df7` | Expose durable run and command approval storage APIs |
+| `61572ae1ce9e88d7ff4219e4f702052ff5f94153` | Implement durable agent run and command approval persistence |
+| `b2f9e43975d23c5601e1c8dfae335d2ab9319f4f` | Add agent run recovery lookup API |
+| `0c92f76bcd968b9f91cb9297c9b0ad16cb2f6ff0` | Implement persisted agent run recovery lookup |
+| `895dbd345e89bc0bdbe84017a1a45545d63b75ce` | Test persisted agent run recovery lookup |
+| `72d8cbf57c58c04793836d23ec7cc29b61cc952b` | Enforce monotonic run events and terminal run transitions |
+| `372bdc71c59aef91fea943a09cfbb2ef80173a65` | Finalize run sequence query before appending event |
+| `b0a77cac6bf9a06a7845cd77bc850b07d7d2fb96` | Test ordered run event append and terminal lifecycle |
+| `8385a089a166d328663585d8200a3bfc83cfa100` | Allow durable approval persistence before releasing command worker |
+| `e200d24c7aab77ae7b2e46a13ae81c553eb08e71` | Persist command decision before waking the model worker |
+| `1e1e002a92c21c60e7da0507c4f5479535489f23` | Add active run and approval tracking to workspace |
+| `5b7680309e97eb223609a95c4a537d455e63f178` | Add safe JSON serialization for persisted command arguments |
+| `2c46167ff11d2c6543c9bb71e9576d3c1c0d9cde` | Persist agent run timeline and gate commands on durable approval |
+| `0725f6530610d25c91d615ae7ffff49c64c51b21` | Close pending approval records when runs are cancelled |
+| `981e8c2520667cbe00bbfcd963aa4c93489b00e9` | Document runtime persistence of agent runs and command approvals |
+| `670ec30ecf905974c96c81a10a50744dc23a36b7` | Document fail-closed durable command approval integration |
+| `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f` | Update README with active run and approval persistence |
 
 ## 5. Validation state
 
 **Current batch: implementation committed; validation pending.**
 
 - Previous baseline CI run #19 / ID `53162545413` passed for commit `2bc5afa02a9cd812aaec170e0cc8dff0a04ce92c`.
-- GitHub Actions lookup for current head `6f93b944bcb6acdada07b7ad5edc214598929049` returned no push workflow runs.
-- Combined commit status for current head returned no statuses.
-- No local build/test was run in this session. The new migration regression tests are present but unexecuted.
+- GitHub Actions run #70 / ID `53166074725` was observed in progress for an earlier code commit in this batch. The final head `b1d7c2bc12bd35fc7417a4b915a70010478e8f6f` has not been confirmed green; no passing result is claimed.
+- No local build/test was run in this session. New migration, persistence and UI integration tests are present but unexecuted.
 
-The consolidated validation should run the complete configured CMake build and CTest suite against the current `main` head. Implementation should continue in parallel with focused source review and test additions; unavailable CI must not block dependency-safe roadmap work. Prioritize verifying migration behavior against a complete historical v1 database, rollback after migration failure, schema constraints, the Xlive UI build, `openat2` compatibility, command approval wait/notify lifecycle and parent-symlink resistance.
+The consolidated validation should run the complete configured CMake build and CTest suite against the current `main` head. Implementation should continue in parallel with focused source review and test additions; unavailable CI must not block dependency-safe roadmap work. Prioritize a complete historical-v1 database fixture, migration rollback/recovery, run/approval lifecycle tests, UI behavior, command output/result audit events, Xlive build, `openat2` compatibility and parent-symlink resistance.
 
 ## 6. Remaining roadmap — completed items removed
 
@@ -171,7 +198,7 @@ The consolidated validation should run the complete configured CMake build and C
 
 1. **Complete command approval broker (BUG-001, partial)**
    - Add command risk classification and policy decisions.
-   - Persist approval requests and run/action state.
+   - Persist command execution outcome, stdout/stderr, timeout and artifact records in the run timeline.
    - Scope remembered approvals by project and policy.
    - Add dedicated tests for allow, deny, stale IDs, cancellation, multiple tool calls, and no-execution-before-approval.
    - Record exact tool invocation, working directory, sandbox profile, mount/network policy and outcome.
@@ -225,7 +252,7 @@ The consolidated validation should run the complete configured CMake build and C
 
 ### Phase 2 — agent run and review workflow
 
-1. Durable run records and append-only event timeline.
+1. ~~Durable run records and append-only event timeline.~~ Basic durable run/event persistence is implemented and connected to the native UI; execution output and artifact coverage remains under item 8.
 2. Tool request/approval queue integrated with the Phase 0 broker.
 3. Per-run budgets, timeouts and cancellation.
 4. Diff-based write proposals.
@@ -342,7 +369,7 @@ Last recorded head: `6f93b944bcb6acdada07b7ad5edc214598929049`
 
 Start by inspecting the live `main` branch, current head, recent commits, README, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, relevant source/header files, tests and available CI state. Treat the live repository as authoritative; the handout is a continuity aid, not a substitute for inspecting current code. Preserve the native C++17/Xlive/X11/Cairo/PangoCairo architecture and existing project decisions.
 
-The last recorded implementation batch added ordered SQLite schema migrations through version 2 and schema foundations for durable agent runs, run events and command approvals. It added fresh-database, v1-upgrade, failed-migration rollback and future-schema rejection tests, and updated canonical documentation. These tests have not been executed. The new durable tables are not yet wired to runtime persistence; do not describe them as an active audit log. The previous batch's in-memory command approval gate and descriptor-anchored FileService remain implemented but not newly validated. Verify the current code and repository state rather than assuming this handout is current.
+The last recorded implementation batch added ordered SQLite schema migrations through version 2; `ChatStore` APIs for durable run, event and command-approval records; and native UI integration that persists run lifecycle events and command approval decisions before releasing the waiting model worker. The batch also added fresh-database, v1-upgrade, failed-migration rollback, future-schema rejection, run/event ordering, lifecycle transition and approval-resolution tests. These tests have not been executed. Command execution results/output, stable project IDs, full migration fixtures, crash recovery and dedicated LLM/UI lifecycle tests remain outstanding. The descriptor-anchored FileService and in-memory approval gate remain implemented but not newly validated. Verify the current code and repository state rather than assuming this handout is current.
 
 Proceed implementation-first. You may run focused checks when practical, but do not make running the entire test suite a prerequisite for every next feature. Where execution or CI is unavailable, inspect the code carefully, add appropriate tests, record the validation gap, and continue with the next dependency-safe implementation batch. Make routine implementation decisions without asking the user to approve every detail. Ask only when a decision is genuinely consequential, ambiguous or difficult to reverse. Do not introduce speculative shortcuts that compromise security, data integrity or the established architecture.
 
