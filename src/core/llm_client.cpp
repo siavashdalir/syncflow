@@ -74,6 +74,6 @@ void LlmClient::worker(std::string prompt,std::vector<ChatMessage> history,std::
   if(!hasCall){LlmEvent ev;ev.type=LlmEventType::Response;ev.text=std::move(finalAnswer);ev.toolCalls=std::move(toolCalls);ev.changedFiles=std::move(changed);post(std::move(ev));break;}
   if(turn==8)post({LlmEventType::Error,"Gemini tool-call limit exceeded (8 turns)."});
  }
- json_object_put(contents);if(cancel_)post({LlmEventType::Status,"Request cancelled."});finish();
+ json_object_put(contents);if(cancel_)post({LlmEventType::Progress,"Request cancelled."});finish();
 }
 }
