@@ -65,6 +65,12 @@ bool MainWindow::initialize() {
     if(!store_.ensureProject(files_.workspaceRoot().string(),&projectId,&projectError)){
         std::fprintf(stderr,"SyncFlow cannot register project: %s\n",projectError.c_str());return false;
     }
+    std::string trustStateError;
+    projectTrusted_ = store_.activeProjectTrusted(&trustStateError);
+    if (!trustStateError.empty()) {
+        std::fprintf(stderr,"SyncFlow cannot read project trust state: %s\n",trustStateError.c_str());
+        return false;
+    }
     RecoverySummary recovered;
     std::string recoveryError;
     if (!store_.recoverInterruptedState(&recovered, &recoveryError)) {
@@ -256,7 +262,7 @@ void MainWindow::sendPrompt() {
     auto history = chat->messages;
     if (!history.empty()) history.pop_back();
     std::string trustError;
-    const bool allowProjectTools = store_.activeProjectTrusted(&trustError);
+    const bool allowProjectTools = projectTrusted_;
     if (!trustError.empty()) {
         store_.updateRun(pendingRunId_, "failed", (std::int64_t)time(nullptr), trustError, nullptr);
         recordRunEvent("run_failed", trustError);
@@ -448,6 +454,17 @@ void MainWindow::switchProject(const std::string& canonicalRoot, bool bypassDirt
         std::string ignoredProjectId;
         store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
         status_ = "Cannot register project: " + error;
+        if (!restoreError.empty()) status_ += " | Restore failed: " + restoreError;
+        if (canvas_) canvas_->invalidate_all();
+        return;
+    }
+    projectTrusted_ = store_.activeProjectTrusted(&error);
+    if (!error.empty()) {
+        std::string restoreError;
+        files_.setWorkspaceRoot(previousRoot, &restoreError);
+        std::string ignoredProjectId;
+        store_.ensureProject(files_.workspaceRoot().string(), &ignoredProjectId, nullptr);
+        status_ = "Cannot read project trust state: " + error;
         if (!restoreError.empty()) status_ += " | Restore failed: " + restoreError;
         if (canvas_) canvas_->invalidate_all();
         return;
