@@ -145,7 +145,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 4;
+    constexpr int latestVersion = 5;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -249,6 +249,47 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v4 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=4", error, "SQLite schema v4 version update failed: ")) return false;
+    }
+
+    // Version 5 assigns chats, groups and agent runs to a stable project identity.
+    if (currentVersion < 5) {
+        const char* ddl = R"SQL(
+ CREATE TABLE projects(
+   id TEXT PRIMARY KEY,
+   root_path TEXT NOT NULL UNIQUE,
+   display_name TEXT NOT NULL,
+   created_at INTEGER NOT NULL,
+   last_opened_at INTEGER NOT NULL
+ );
+ INSERT INTO projects(id,root_path,display_name,created_at,last_opened_at)
+   VALUES('default','','Default Project',strftime('%s','now'),strftime('%s','now'));
+ ALTER TABLE chat_groups ADD COLUMN project_id TEXT NOT NULL DEFAULT 'default';
+ ALTER TABLE chats ADD COLUMN project_id TEXT NOT NULL DEFAULT 'default';
+ UPDATE agent_runs SET project_id='default' WHERE project_id='';
+ CREATE INDEX idx_chat_groups_project_created ON chat_groups(project_id,created_at);
+ CREATE INDEX idx_chats_project_group_updated ON chats(project_id,group_id,updated_at);
+ CREATE INDEX idx_agent_runs_project_started ON agent_runs(project_id,started_at);
+ CREATE TRIGGER chat_groups_project_insert BEFORE INSERT ON chat_groups
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ CREATE TRIGGER chat_groups_project_update BEFORE UPDATE OF project_id ON chat_groups
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ CREATE TRIGGER chats_project_insert BEFORE INSERT ON chats
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ CREATE TRIGGER chats_project_update BEFORE UPDATE OF project_id ON chats
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ CREATE TRIGGER agent_runs_project_insert BEFORE INSERT ON agent_runs
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ CREATE TRIGGER agent_runs_project_update BEFORE UPDATE OF project_id ON agent_runs
+   WHEN NOT EXISTS(SELECT 1 FROM projects WHERE id=NEW.project_id)
+   BEGIN SELECT RAISE(ABORT,'unknown project'); END;
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v5 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=5", error, "SQLite schema v5 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
