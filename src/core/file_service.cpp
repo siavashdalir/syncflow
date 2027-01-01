@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cerrno>
 #include <cstring>
+#include <cstdint>
 #include <cctype>
 #include <fnmatch.h>
 #include <sstream>
