@@ -41,7 +41,7 @@ public:
     bool sendMessage(const std::string& prompt, const std::vector<ChatMessage>& history,
                      const std::vector<std::string>& attachedFiles,
                      const std::string& modelAlias, const std::string& thinkLevel,
-                     std::string* error = nullptr);
+                     bool allowProjectTools = true, std::string* error = nullptr);
     void cancel();
     bool resolveCommandApproval(int commandId, bool approved,
                                 const std::function<bool()>& beforeRelease = {});
@@ -49,7 +49,7 @@ public:
     std::vector<LlmEvent> drainEvents();
 private:
     void worker(std::string prompt, std::vector<ChatMessage> history,
-                std::vector<std::string> files, std::string alias, std::string think);
+                std::vector<std::string> files, std::string alias, std::string think, bool allowProjectTools);
     void post(LlmEvent event);
     FileService* files_ = nullptr;
     SandboxRunner* sandbox_ = nullptr;
