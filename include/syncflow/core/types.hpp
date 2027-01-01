@@ -68,8 +68,14 @@ struct CommandApprovalRecord {
     bool networkCapable = false;
     bool credentialSensitive = false;
     bool longRunning = false;
+    std::string executionStatus = "not_started";
+    int exitCode = -1;
+    bool timedOut = false;
+    std::string standardOutput;
+    std::string standardError;
     std::int64_t requestedAt = 0;
     std::int64_t decidedAt = 0;
+    std::int64_t completedAt = 0;
 };
 struct FileSnapshot {
     std::string relativePath;
