@@ -6,6 +6,7 @@
 #include "syncflow/editor/scanner.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <atomic>
 #include <cassert>
 #include <filesystem>
@@ -117,6 +118,29 @@ int main() {
     if (hadSandbox) ::setenv("SYNCFLOW_SANDBOX", oldSandbox.c_str(), 1); else ::unsetenv("SYNCFLOW_SANDBOX");
     assert(environmentResult.exitCode == 0);
     assert(environmentResult.standardOutput.find("clean clean present") != std::string::npos);
+
+    // Cancellation must terminate the complete sandbox process group, not
+    // merely stop waiting for the launcher process.
+    {
+        std::ofstream script(bwrapStub);
+        script << "#!/bin/sh\\n"
+                  "sleep 10\\n"
+                  "printf 'should-not-finish\\n'\\n";
+    }
+    assert(::chmod(bwrapStub.c_str(), 0755) == 0);
+    assert(::setenv("PATH", temp.c_str(), 1) == 0);
+    ::unsetenv("SYNCFLOW_SANDBOX");
+    std::atomic<bool> cancelSandbox{false};
+    SandboxResult cancelledResult;
+    std::thread sandboxThread([&] {
+        cancelledResult = sandbox.run(temp.string(), "pwd", {}, 120000, 64 * 1024, &cancelSandbox);
+    });
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    cancelSandbox = true;
+    sandboxThread.join();
+    if (hadPath) ::setenv("PATH", oldPath.c_str(), 1); else ::unsetenv("PATH");
+    if (hadSandbox) ::setenv("SYNCFLOW_SANDBOX", oldSandbox.c_str(), 1); else ::unsetenv("SYNCFLOW_SANDBOX");
+    assert(cancelledResult.cancelled);
 
     FileService files(temp);
     std::string error;
