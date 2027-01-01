@@ -169,7 +169,7 @@ bool ChatStore::ensureSchema(std::string* error) {
         }
         currentVersion = sqlite3_column_int(version.p, 0);
     }
-    constexpr int latestVersion = 5;
+    constexpr int latestVersion = 6;
     if (currentVersion > latestVersion) {
         if (error) *error = "Database schema is newer than this SyncFlow build supports.";
         return false;
@@ -314,6 +314,22 @@ bool ChatStore::ensureSchema(std::string* error) {
  )SQL";
         if (!exec(db_, ddl, error, "SQLite schema v5 migration failed: ") ||
             !exec(db_, "PRAGMA user_version=5", error, "SQLite schema v5 version update failed: ")) return false;
+    }
+
+    // Version 6 stores one crash-recovery editor snapshot per project.
+    if (currentVersion < 6) {
+        const char* ddl = R"SQL(
+ CREATE TABLE editor_recovery(
+   project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+   file_path TEXT NOT NULL,
+   buffer_content TEXT NOT NULL,
+   base_content TEXT NOT NULL,
+   base_existed INTEGER NOT NULL DEFAULT 1 CHECK(base_existed IN (0,1)),
+   updated_at INTEGER NOT NULL
+ );
+ )SQL";
+        if (!exec(db_, ddl, error, "SQLite schema v6 migration failed: ") ||
+            !exec(db_, "PRAGMA user_version=6", error, "SQLite schema v6 version update failed: ")) return false;
     }
 
     if (!transaction.commit()) { err(error, db_, "SQLite schema commit failed: "); return false; }
@@ -916,6 +932,52 @@ bool ChatStore::saveAppState(const std::string& key, const std::string& value, s
     }
     return true;
 }
+bool ChatStore::saveEditorRecovery(const std::string& filePath, const std::string& bufferContent,
+                                    const std::string& baseContent, bool baseExisted,
+                                    std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    if (filePath.empty()) { if (error) *error = "Editor recovery requires a project-relative file path."; return false; }
+    Statement q(db_, "INSERT INTO editor_recovery(project_id,file_path,buffer_content,base_content,base_existed,updated_at) "
+                     "VALUES(?,?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET "
+                     "file_path=excluded.file_path,buffer_content=excluded.buffer_content,"
+                     "base_content=excluded.base_content,base_existed=excluded.base_existed,updated_at=excluded.updated_at");
+    if (!q.ok() || !q.text(1, activeProjectId_) || !q.text(2, filePath) ||
+        !q.text(3, bufferContent) || !q.text(4, baseContent) ||
+        sqlite3_bind_int(q.p, 5, baseExisted ? 1 : 0) != SQLITE_OK ||
+        sqlite3_bind_int64(q.p, 6, now()) != SQLITE_OK || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Save editor recovery snapshot failed: "); return false;
+    }
+    return true;
+}
+
+std::optional<EditorRecoveryRecord> ChatStore::loadEditorRecovery(std::string* error) const {
+    if (!db_) { if (error) *error = "Database is not open."; return std::nullopt; }
+    Statement q(db_, "SELECT file_path,buffer_content,base_content,base_existed,updated_at "
+                     "FROM editor_recovery WHERE project_id=?");
+    if (!q.ok() || !q.text(1, activeProjectId_)) {
+        err(error, db_, "Prepare editor recovery lookup failed: "); return std::nullopt;
+    }
+    const int rc = sqlite3_step(q.p);
+    if (rc == SQLITE_DONE) return std::nullopt;
+    if (rc != SQLITE_ROW) { err(error, db_, "Load editor recovery snapshot failed: "); return std::nullopt; }
+    EditorRecoveryRecord record;
+    record.filePath = col(q.p, 0);
+    record.bufferContent = col(q.p, 1);
+    record.baseContent = col(q.p, 2);
+    record.baseExisted = sqlite3_column_int(q.p, 3) != 0;
+    record.updatedAt = sqlite3_column_int64(q.p, 4);
+    return record;
+}
+
+bool ChatStore::clearEditorRecovery(std::string* error) {
+    if (!db_) { if (error) *error = "Database is not open."; return false; }
+    Statement q(db_, "DELETE FROM editor_recovery WHERE project_id=?");
+    if (!q.ok() || !q.text(1, activeProjectId_) || sqlite3_step(q.p) != SQLITE_DONE) {
+        err(error, db_, "Clear editor recovery snapshot failed: "); return false;
+    }
+    return true;
+}
+
 std::string ChatStore::loadAppState(const std::string& key, std::string* error) const {
     if (!db_) { if (error) *error = "Database is not open."; return {}; }
     Statement q(db_, "SELECT value FROM app_state WHERE key=?");
