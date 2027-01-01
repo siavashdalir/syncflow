@@ -4,11 +4,13 @@
 #include "syncflow/editor/editor_document.hpp"
 #include "syncflow/editor/scanner.hpp"
 
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <sys/stat.h>
 #include <unistd.h>
 
 namespace fs = std::filesystem;
@@ -78,6 +80,20 @@ int main() {
     assert(contents && *contents == "safe");
     assert(!files.readFile("../etc/passwd", &error));
     assert(files.writeFile("b.txt", "updated", &error));
+    // Existing executable/source permissions survive atomic replacement.
+    { std::ofstream f(temp / "tool.sh"); f << "#!/bin/sh\\nexit 0\\n"; }
+    assert(::chmod((temp / "tool.sh").c_str(), 0755) == 0);
+    assert(files.writeFile("tool.sh", "#!/bin/sh\\nexit 1\\n", &error));
+    struct stat toolStat{};
+    assert(::stat((temp / "tool.sh").c_str(), &toolStat) == 0);
+    assert((toolStat.st_mode & 0777) == 0755);
+    // New files remain private by default.
+    struct stat newFileStat{};
+    assert(::stat((temp / "b.txt").c_str(), &newFileStat) == 0);
+    assert((newFileStat.st_mode & 0777) == 0600);
+    const auto& allowedPrograms = SandboxRunner::defaultAllowedPrograms();
+    assert(std::find(allowedPrograms.begin(), allowedPrograms.end(), "bash") == allowedPrograms.end());
+    assert(std::find(allowedPrograms.begin(), allowedPrograms.end(), "sh") == allowedPrograms.end());
     auto updated = files.readFile("b.txt", &error);
     assert(updated && *updated == "updated");
     std::error_code symlinkError;
