@@ -287,7 +287,7 @@ int main() {
     assert(sqlite3_open(dbPath.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_prepare_v2(rawDb, "PRAGMA user_version", -1, &schemaVersion, nullptr) == SQLITE_OK);
     assert(sqlite3_step(schemaVersion) == SQLITE_ROW);
-    assert(sqlite3_column_int(schemaVersion, 0) == 4);
+    assert(sqlite3_column_int(schemaVersion, 0) == 5);
     sqlite3_finalize(schemaVersion);
     const char* durableTables[] = {"agent_runs", "run_events", "command_approvals"};
     for (const char* table : durableTables) {
@@ -542,7 +542,9 @@ int main() {
     fs::remove(v1Path);
     assert(sqlite3_open(v1Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_exec(rawDb,
-        "CREATE TABLE chats(id TEXT PRIMARY KEY); PRAGMA user_version=1;",
+        "CREATE TABLE chat_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL,is_expanded INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);"
+        "CREATE TABLE chats(id TEXT PRIMARY KEY,group_id TEXT NOT NULL,title TEXT NOT NULL,draft TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);"
+        "PRAGMA user_version=1;",
         nullptr, nullptr, nullptr) == SQLITE_OK);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -564,7 +566,11 @@ int main() {
     fs::remove(v2Path);
     assert(sqlite3_open(v2Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_exec(rawDb,
-        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY,decision TEXT NOT NULL DEFAULT 'pending'); PRAGMA user_version=2;",
+        "CREATE TABLE chat_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL,is_expanded INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);"
+        "CREATE TABLE chats(id TEXT PRIMARY KEY,group_id TEXT NOT NULL,title TEXT NOT NULL,draft TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);"
+        "CREATE TABLE agent_runs(id TEXT PRIMARY KEY,project_id TEXT NOT NULL DEFAULT '',started_at INTEGER NOT NULL);"
+        "CREATE TABLE command_approvals(id TEXT PRIMARY KEY,decision TEXT NOT NULL DEFAULT 'pending');"
+        "PRAGMA user_version=2;",
         nullptr, nullptr, nullptr) == SQLITE_OK);
     sqlite3_close(rawDb);
     rawDb = nullptr;
@@ -593,6 +599,9 @@ int main() {
     fs::remove(v3Path);
     assert(sqlite3_open(v3Path.c_str(), &rawDb) == SQLITE_OK);
     assert(sqlite3_exec(rawDb,
+        "CREATE TABLE chat_groups(id TEXT PRIMARY KEY,name TEXT NOT NULL,is_expanded INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);"
+        "CREATE TABLE chats(id TEXT PRIMARY KEY,group_id TEXT NOT NULL,title TEXT NOT NULL,draft TEXT NOT NULL DEFAULT '',updated_at INTEGER NOT NULL);"
+        "CREATE TABLE agent_runs(id TEXT PRIMARY KEY,project_id TEXT NOT NULL DEFAULT '',started_at INTEGER NOT NULL);"
         "CREATE TABLE command_approvals(id TEXT PRIMARY KEY,decision TEXT NOT NULL);"
         "PRAGMA user_version=3;",
         nullptr, nullptr, nullptr) == SQLITE_OK);
@@ -613,6 +622,13 @@ int main() {
     assert(sqlite3_step(executionColumn) == SQLITE_ROW);
     assert(sqlite3_column_int(executionColumn, 0) == 1);
     sqlite3_finalize(executionColumn);
+    sqlite3_stmt* projectTable = nullptr;
+    assert(sqlite3_prepare_v2(rawDb,
+        "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='projects'",
+        -1, &projectTable, nullptr) == SQLITE_OK);
+    assert(sqlite3_step(projectTable) == SQLITE_ROW);
+    assert(sqlite3_column_int(projectTable, 0) == 1);
+    sqlite3_finalize(projectTable);
     sqlite3_close(rawDb);
     rawDb = nullptr;
     fs::remove(v3Path);
