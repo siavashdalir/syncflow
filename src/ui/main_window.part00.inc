@@ -14,6 +14,11 @@
 #include <ctime>
 #include <clocale>
 #include <cstdlib>
+#include <sys/file.h>
+#include <fcntl.h>
+#include <cstring>
+#include <cstdio>
+#include <cerrno>
 #include <filesystem>
 #include <poll.h>
 #include <json-c/json.h>
