@@ -126,7 +126,7 @@ int MainWindow::run() {
                 editorRecoveryPending_=true;
             }else{
                 editorRecoveryPending_=false;
-                if(editorRecoveryPath_.empty()||editorRecoveryPath_==activeFile_){
+                if(editorRecoveryPath_.empty()||(editorRecoveryPath_==activeFile_&&!editorRecoveryConflict_)){
                     std::string clearError;
                     if(!store_.clearEditorRecovery(&clearError)&&!clearError.empty())
                         status_="Cannot clear editor recovery snapshot: "+clearError;
@@ -560,7 +560,7 @@ void MainWindow::openFile(const std::string&p, bool textOverride, bool bypassDir
     editorBaseContent_=*data;
     editorRecoveryStateId_=editor_.stateId();
     editorRecoveryPending_=false;
-    if(editorRecoveryPath_.empty()||editorRecoveryPath_==p){
+    if(editorRecoveryPath_.empty()||(editorRecoveryPath_==p&&!editorRecoveryConflict_)){
         store_.clearEditorRecovery(nullptr);
         editorRecoveryPath_.clear();
     }
