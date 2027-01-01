@@ -5,11 +5,13 @@
 #include "syncflow/editor/scanner.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <thread>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -147,6 +149,43 @@ int main() {
         assert(!files.writeFile("linked-dir/created.txt", "must-not-escape", &error));
         assert(!fs::exists(outsideDir / "created.txt"));
     }
+
+    // Race path resolution against repeated symlink substitution. Operations
+    // may fail while the link is present, but must never read/write its target.
+    const auto raceDir = temp / "race-dir";
+    const auto raceReal = temp / "race-real";
+    fs::create_directories(raceDir);
+    { std::ofstream f(raceDir / "target.txt"); f << "inside"; }
+    { std::ofstream f(outsideDir / "target.txt"); f << "outside"; }
+    std::atomic<bool> escapedContent{false};
+    std::thread toggler([&] {
+        for (int i = 0; i < 300; ++i) {
+            std::error_code ec;
+            fs::rename(raceDir, raceReal, ec);
+            if (ec) continue;
+            fs::create_directory_symlink(outsideDir, raceDir, ec);
+            if (!ec) {
+                std::string localError;
+                auto observed = files.readFile("race-dir/target.txt", &localError);
+                if (observed && *observed == "outside") escapedContent = true;
+                files.writeFile("race-dir/target.txt", "must-not-escape", &localError);
+                fs::remove(raceDir, ec);
+            }
+            fs::rename(raceReal, raceDir, ec);
+        }
+    });
+    std::thread racer([&] {
+        for (int i = 0; i < 600; ++i) {
+            std::string localError;
+            files.writeFile("race-dir/target.txt", "inside-update", &localError);
+            auto observed = files.readFile("race-dir/target.txt", &localError);
+            if (observed && *observed == "outside") escapedContent = true;
+        }
+    });
+    toggler.join();
+    racer.join();
+    assert(!escapedContent.load());
+    { std::ifstream f(outsideDir / "target.txt"); std::string value; f >> value; assert(value == "outside"); }
 
     sqlite3* rawDb = nullptr;
     sqlite3_stmt* schemaVersion = nullptr;
