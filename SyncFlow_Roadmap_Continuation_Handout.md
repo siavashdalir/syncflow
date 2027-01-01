@@ -533,7 +533,7 @@ Limitations:
 - GitHub Actions run ID `53176739399` passed Configure, Build and Test for schema v9, legacy editor-location migration and project isolation.
 
 
-### 3.21 Project-specific model and thinking preferences — implemented, CI pending
+### 3.21 Project-specific model and thinking preferences — implemented, CI-validated
 
 Changes:
 - `include/syncflow/core/types.hpp`, `include/syncflow/core/chat_store.hpp`, `src/core/chat_store.cpp`
@@ -550,7 +550,7 @@ Changes:
 
 Limitations:
 - Preferences are limited to model alias and thinking level; there is no dedicated project settings page or project-specific system prompt/context yet.
-- GitHub Actions run ID `53177150392` is validating schema v10 and project settings UI integration.
+- GitHub Actions run ID `53177150392` passed Configure, Build and Test for schema v10 and project settings UI integration.
 
 
 ## 4. Commits created in this batch
